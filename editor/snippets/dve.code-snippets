@@ -1,0 +1,101 @@
+{
+  "DVE: Block": {
+    "prefix": "dveblock",
+    "body": ["{{#block ${1:name}}}${2:content}{{/block}}"],
+    "description": "Insert DVE block (child override)"
+  },
+  "DVE: Comment": {
+    "prefix": "dvecmt",
+    "body": ["{{!-- ${1:comment} --}}"],
+    "description": "Insert non-rendered DVE comment"
+  },
+  "DVE: Comment (HTML)": {
+    "prefix": "dvecmth",
+    "body": ["<!-- ${1:comment} -->"],
+    "description": "Insert rendered HTML comment inside template"
+  },
+  "DVE: Default (Nullish)": {
+    "prefix": "dvedef",
+    "body": ["{{ ${1:value} ?? ${2:'fallback'} }}"],
+    "description": "Insert DVE nullish default: {{ value ?? 'fallback' }}"
+  },
+  "DVE: Each": {
+    "prefix": "dveeach",
+    "body": ["{{#each ${1:items} as ${2:item}}}", "  ${3:{{ item }}}", "{{/each}}"],
+    "description": "Insert DVE each block"
+  },
+  "DVE: Each (With Meta)": {
+    "prefix": "dveeachm",
+    "body": [
+      "{{#each ${1:items} as ${2:item}}}",
+      "  ({{ @index }}/{{ @length }}) ${3:{{ item }}}",
+      "{{/each}}"
+    ],
+    "description": "Insert DVE each block with @index/@length"
+  },
+  "DVE: Each / Else": {
+    "prefix": "dveeache",
+    "body": [
+      "{{#each ${1:items} as ${2:item}}}",
+      "  ${3:{{ item }}}",
+      "{{else}}",
+      "  ${4:No items}",
+      "{{/each}}"
+    ],
+    "description": "Insert DVE each block with empty-state else"
+  },
+  "DVE: Extend Layout": {
+    "prefix": "dveext",
+    "body": [
+      "{{< ${1:layouts/main.dve}}}",
+      "  {{#block ${2:body}}}${3:content}{{/block}}",
+      "{{/}}"
+    ],
+    "description": "Insert DVE extend layout with block"
+  },
+  "DVE: If": {
+    "prefix": "dveifn",
+    "body": ["{{#if ${1:condition}}}", "  ${2:then}", "{{/if}}"],
+    "description": "Insert DVE if block (multi-line)"
+  },
+  "DVE: If / Else": {
+    "prefix": "dveif",
+    "body": ["{{#if ${1:condition}}}${2:then}{{else}}${3:else}{{/if}}"],
+    "description": "Insert DVE if/else block"
+  },
+  "DVE: If / Else If": {
+    "prefix": "dveelif",
+    "body": ["{{#if ${1:a}}}${2:A}{{else if ${3:b}}}${4:B}{{else}}${5:C}{{/if}}"],
+    "description": "Insert DVE if/else-if/else block"
+  },
+  "DVE: Include": {
+    "prefix": "dveinc",
+    "body": ["{{> ${1:partials/header.dve} }}"],
+    "description": "Insert DVE include: {{> path }}"
+  },
+  "DVE: Optional Chain": {
+    "prefix": "dveopt",
+    "body": ["{{ ${1:user}?.${2:name} ?? ${3:'Guest'} }}"],
+    "description": "Insert DVE optional chain: {{ user?.name ?? 'Guest' }}"
+  },
+  "DVE: Raw Tag": {
+    "prefix": "dveraw",
+    "body": ["{{{ ${1:html} }}}"],
+    "description": "Insert DVE raw tag: {{{ html }}}"
+  },
+  "DVE: Slot": {
+    "prefix": "dveslot",
+    "body": ["{{#slot ${1:name}}}${2:default}{{/slot}}"],
+    "description": "Insert DVE slot (layout placeholder with default)"
+  },
+  "DVE: Tag": {
+    "prefix": "dve",
+    "body": ["{{ ${1:value} }}"],
+    "description": "Insert DVE tag: {{ value }}"
+  },
+  "DVE: Ternary": {
+    "prefix": "dvetern",
+    "body": ["{{ ${1:condition} ? ${2:yes} : ${3:no} }}"],
+    "description": "Insert DVE ternary: {{ cond ? yes : no }}"
+  }
+}
