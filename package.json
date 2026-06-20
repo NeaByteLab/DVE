@@ -1,0 +1,72 @@
+{
+  "name": "@neabyte/dve",
+  "version": "0.1.0",
+  "description": "Tiny zero-dependency HTML template engine for every JavaScript runtime",
+  "type": "module",
+  "main": "dist/index.cjs",
+  "module": "dist/index.mjs",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "require": "./dist/index.cjs",
+      "import": "./dist/index.mjs",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "unbuild --minify",
+    "clean": "rm -rf dist",
+    "prepublishOnly": "rm -rf dist && npm run build"
+  },
+  "keywords": [
+    "bun",
+    "cdn",
+    "deno",
+    "deserve",
+    "dve",
+    "edge",
+    "esm",
+    "html",
+    "javascript",
+    "jsr",
+    "lightweight",
+    "nodejs",
+    "npm",
+    "ssr",
+    "streaming",
+    "template",
+    "template-engine",
+    "typescript",
+    "view-engine",
+    "zero-dependency"
+  ],
+  "dependencies": {},
+  "devDependencies": {
+    "unbuild": "^3.6.1"
+  },
+  "author": {
+    "name": "NeaByteLab",
+    "email": "me@neabyte.com",
+    "url": "https://github.com/NeaByteLab"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/NeaByteLab/DVE.git"
+  },
+  "bugs": {
+    "url": "https://github.com/NeaByteLab/DVE/issues"
+  },
+  "homepage": "https://github.com/NeaByteLab/DVE#readme",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "files": [
+    "dist/**/*",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
