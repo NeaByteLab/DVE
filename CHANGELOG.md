@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Every expression inside a template is now parsed once while compiling and stored on the compiled template, so rendering reuses that prepared form instead of parsing the same expression text again on each render
+- Simple property paths are split into their segments while compiling, so rendering walks the segments directly rather than scanning the path string on each render
+- Loop metadata `@index`, `@first`, `@last`, and `@length` now resolve through the same fast path as ordinary identifiers
+- A `{{#each}}` block now builds one scope object for the whole loop and updates the current item and metadata in place for each pass, instead of building a fresh scope object for every item
+- The expression evaluator now walks the parsed expression by direct recursion, and logical `&&`, `||`, and `??` still evaluate the right side only when the left side requires it
+- The renderer now writes each piece of output straight to the caller instead of stepping through a generator
+- `render` and `renderString` collect the output pieces and join them once at the end
+- `renderStream` and `renderStringStream` now produce all output as the stream starts rather than one piece per pull, while still calling `onChunk` for each piece, skipping empty pieces, emitting `view:rendered` on completion, and surfacing any failure through the stream as `view:error`
+
+### Behavioral
+
+- A malformed expression now throws a `SyntaxError` while compiling the template, rather than waiting until that expression is rendered, so broken templates are caught earlier
+
+### Removed
+
+- Dropped the internal dotted-path lookup helper, the generator-based render output type, and the expression evaluation frame, result map, and ternary node types, none of which were part of the public surface
+
 ---
 
 ## [0.1.0] - 2026-06-20
