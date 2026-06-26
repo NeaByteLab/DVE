@@ -18,7 +18,7 @@ export default class Constant {
   /** HTML escape character regex */
   static readonly htmlEscapeRegex = /[&<>"']/g
   /** Simple property path regex */
-  static readonly simplePathRegex = /^[a-zA-Z_$][a-zA-Z0-9_$]*(\.[a-zA-Z_$][a-zA-Z0-9_$]*)*$/
+  static readonly simplePathRegex = /^[@a-zA-Z_$][a-zA-Z0-9_$]*(\.[a-zA-Z_$][a-zA-Z0-9_$]*)*$/
   /** Template tag match regex */
   static readonly templateTagRegex =
     /\{\{!--(?:[^{]|\{(?!\{))*?--\}\}|\{\{\{(?:[^{]|\{(?!\{))*?\}\}\}|\{\{(?:[^{]|\{(?!\{))*?\}\}/g

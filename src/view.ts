@@ -10,25 +10,31 @@ import Parser from '@app/parser.ts'
  */
 export default class View {
   /**
-   * Render AST into output stream.
-   * @description Yields rendered chunks for the nodes.
+   * Render AST into a sink.
+   * @description Writes rendered chunks for the nodes.
    * @param ast - Abstract syntax tree nodes
    * @param data - Root data scope
    * @param limits - Render limit settings
-   * @returns Generator yielding rendered chunks
+   * @param sink - Receiver for rendered chunks
    */
-  static *render(
+  static render(
     ast: readonly Types.AstNode[],
     data: Types.DataRecord,
-    limits: Types.RenderLimits
-  ): Types.RenderStream {
+    limits: Types.RenderLimits,
+    sink: Types.RenderSink
+  ): void {
     const budget: Types.RenderBudget = { iterationCount: 0, outputLength: 0 }
-    yield* View.renderNodes(ast, {
-      scopeData: data,
-      renderDepth: 0,
-      renderBudget: budget,
-      slotMap: null
-    }, limits)
+    View.writeNodes(
+      ast,
+      {
+        scopeData: data,
+        renderDepth: 0,
+        renderBudget: budget,
+        slotMap: null
+      },
+      limits,
+      sink
+    )
   }
 
   /**
@@ -244,202 +250,6 @@ export default class View {
   }
 
   /**
-   * Render an each loop node.
-   * @description Iterates array yielding child node output.
-   * @param node - Each node to render
-   * @param context - Current render context
-   * @param limits - Render limit settings
-   * @returns Generator yielding rendered chunks
-   * @throws RangeError when iteration limits exceeded
-   */
-  private static *renderEach(
-    node: Types.AstEachNode,
-    context: Types.RenderContext,
-    limits: Types.RenderLimits
-  ): Types.RenderStream {
-    const lookupValue = Eval.evaluate(node.dataPath, context.scopeData)
-    if (!Array.isArray(lookupValue) || lookupValue.length === 0) {
-      yield* View.renderNodes(node.elseBranch, context, limits)
-      return
-    }
-    if (lookupValue.length > limits.maxIterations) {
-      throw new RangeError(
-        `Template #each exceeded ${limits.maxIterations} iterations (got ${lookupValue.length})`
-      )
-    }
-    const length = lookupValue.length
-    context.renderBudget.iterationCount += length
-    if (context.renderBudget.iterationCount > limits.maxRenderIterations) {
-      throw new RangeError(
-        `Template render exceeded ${limits.maxRenderIterations} total iterations`
-      )
-    }
-    for (let index = 0; index < length; index++) {
-      const scopeData: Types.DataRecord = {
-        ...context.scopeData,
-        [node.itemAlias]: lookupValue[index],
-        '@index': index,
-        '@first': index === 0,
-        '@last': index === length - 1,
-        '@length': length
-      }
-      yield* View.renderNodes(node.childNodes, { ...context, scopeData: scopeData }, limits)
-    }
-  }
-
-  /**
-   * Render an extend layout node.
-   * @description Fills layout slots from block children.
-   * @param node - Extend node to render
-   * @param context - Current render context
-   * @param limits - Render limit settings
-   * @returns Generator yielding rendered chunks
-   * @throws ReferenceError when block has no slot
-   */
-  private static *renderExtend(
-    node: Types.AstExtendNode,
-    context: Types.RenderContext,
-    limits: Types.RenderLimits
-  ): Types.RenderStream {
-    const layoutAst = View.resolveAst(node.templatePath, context.renderDepth, 'extend', limits)
-    const available = View.collectSlotNames(
-      layoutAst,
-      context.renderDepth,
-      new Set<string>(),
-      limits
-    )
-    const slots: Types.SlotDraftMap = new Map()
-    if (context.slotMap) {
-      for (const [name, nodes] of context.slotMap) {
-        slots.set(name, nodes)
-      }
-    }
-    for (const child of node.childNodes) {
-      if (child.type === 'block') {
-        if (!available.has(child.nodeName)) {
-          throw new ReferenceError(
-            `Block "${child.nodeName}" has no matching slot in layout "${node.templatePath}"`
-          )
-        }
-        slots.set(child.nodeName, child.childNodes)
-      }
-    }
-    yield* View.renderNodes(layoutAst, {
-      ...context,
-      renderDepth: context.renderDepth + 1,
-      slotMap: slots
-    }, limits)
-  }
-
-  /**
-   * Render an included template.
-   * @description Resolves and renders the included AST.
-   * @param templatePath - Include path to resolve
-   * @param context - Current render context
-   * @param limits - Render limit settings
-   * @returns Generator yielding rendered chunks
-   */
-  private static *renderInclude(
-    templatePath: string,
-    context: Types.RenderContext,
-    limits: Types.RenderLimits
-  ): Types.RenderStream {
-    const includeAst = View.resolveAst(templatePath, context.renderDepth, 'include', limits)
-    yield* View.renderNodes(
-      includeAst,
-      { ...context, renderDepth: context.renderDepth + 1, slotMap: null },
-      limits
-    )
-  }
-
-  /**
-   * Render a single AST node.
-   * @description Dispatches node by its type.
-   * @param node - Node to render
-   * @param context - Current render context
-   * @param limits - Render limit settings
-   * @returns Generator yielding rendered chunks
-   */
-  private static *renderNode(
-    node: Types.AstNode,
-    context: Types.RenderContext,
-    limits: Types.RenderLimits
-  ): Types.RenderStream {
-    if (node.type === 'text') {
-      yield View.measure(context.renderBudget, node.textValue, limits.maxOutputSize)
-      return
-    }
-    if (node.type === 'var') {
-      const lookupValue = Eval.evaluate(node.dataPath, context.scopeData)
-      const stringValue = lookupValue === null || lookupValue === undefined
-        ? ''
-        : String(lookupValue)
-      yield View.measure(
-        context.renderBudget,
-        node.rawFlag ? stringValue : Helper.escape(stringValue),
-        limits.maxOutputSize
-      )
-      return
-    }
-    if (node.type === 'include') {
-      yield* View.renderInclude(node.templatePath, context, limits)
-      return
-    }
-    if (node.type === 'if') {
-      for (const branch of node.ifBranches) {
-        if (Eval.evaluate(branch.testExpr, context.scopeData)) {
-          yield* View.renderNodes(branch.childNodes, context, limits)
-          return
-        }
-      }
-      yield* View.renderNodes(node.elseBranch, context, limits)
-      return
-    }
-    if (node.type === 'each') {
-      yield* View.renderEach(node, context, limits)
-      return
-    }
-    if (node.type === 'extend') {
-      yield* View.renderExtend(node, context, limits)
-      return
-    }
-    if (node.type === 'slot') {
-      const filled = context.slotMap?.get(node.nodeName)
-      if (filled === undefined) {
-        yield* View.renderNodes(node.childNodes, context, limits)
-        return
-      }
-      yield* View.renderNodes(
-        filled,
-        { ...context, slotMap: View.consumeSlot(context.slotMap, node.nodeName) },
-        limits
-      )
-      return
-    }
-    if (node.type === 'block') {
-      yield* View.renderNodes(node.childNodes, context, limits)
-    }
-  }
-
-  /**
-   * Render a list of nodes.
-   * @description Yields output for each child node.
-   * @param ast - Nodes to render
-   * @param context - Current render context
-   * @param limits - Render limit settings
-   * @returns Generator yielding rendered chunks
-   */
-  private static *renderNodes(
-    ast: readonly Types.AstNode[],
-    context: Types.RenderContext,
-    limits: Types.RenderLimits
-  ): Types.RenderStream {
-    for (const node of ast) {
-      yield* View.renderNode(node, context, limits)
-    }
-  }
-
-  /**
    * Resolve a template path to AST.
    * @description Parses resolved include or extend source.
    * @param templatePath - Template path to resolve
@@ -487,6 +297,212 @@ export default class View {
     } catch (resolveError) {
       problems.push(Helper.toError(resolveError).message)
       return []
+    }
+  }
+
+  /**
+   * Render an each loop node.
+   * @description Iterates array writing child node output.
+   * @param node - Each node to render
+   * @param context - Current render context
+   * @param limits - Render limit settings
+   * @param sink - Receiver for rendered chunks
+   * @throws RangeError when iteration limits exceeded
+   */
+  private static writeEach(
+    node: Types.AstEachNode,
+    context: Types.RenderContext,
+    limits: Types.RenderLimits,
+    sink: Types.RenderSink
+  ): void {
+    const lookupValue = Eval.run(node.preparedExpr, context.scopeData)
+    if (!Array.isArray(lookupValue) || lookupValue.length === 0) {
+      View.writeNodes(node.elseBranch, context, limits, sink)
+      return
+    }
+    if (lookupValue.length > limits.maxIterations) {
+      throw new RangeError(
+        `Template #each exceeded ${limits.maxIterations} iterations (got ${lookupValue.length})`
+      )
+    }
+    const length = lookupValue.length
+    context.renderBudget.iterationCount += length
+    if (context.renderBudget.iterationCount > limits.maxRenderIterations) {
+      throw new RangeError(
+        `Template render exceeded ${limits.maxRenderIterations} total iterations`
+      )
+    }
+    const scopeData: Types.DataRecord = { ...context.scopeData, '@length': length }
+    const childContext: Types.RenderContext = { ...context, scopeData }
+    for (let index = 0; index < length; index++) {
+      scopeData[node.itemAlias] = lookupValue[index]
+      scopeData['@index'] = index
+      scopeData['@first'] = index === 0
+      scopeData['@last'] = index === length - 1
+      View.writeNodes(node.childNodes, childContext, limits, sink)
+    }
+  }
+
+  /**
+   * Render an extend layout node.
+   * @description Fills layout slots from block children.
+   * @param node - Extend node to render
+   * @param context - Current render context
+   * @param limits - Render limit settings
+   * @param sink - Receiver for rendered chunks
+   * @throws ReferenceError when block has no slot
+   */
+  private static writeExtend(
+    node: Types.AstExtendNode,
+    context: Types.RenderContext,
+    limits: Types.RenderLimits,
+    sink: Types.RenderSink
+  ): void {
+    const layoutAst = View.resolveAst(node.templatePath, context.renderDepth, 'extend', limits)
+    const available = View.collectSlotNames(
+      layoutAst,
+      context.renderDepth,
+      new Set<string>(),
+      limits
+    )
+    const slots: Types.SlotDraftMap = new Map()
+    if (context.slotMap) {
+      for (const [name, nodes] of context.slotMap) {
+        slots.set(name, nodes)
+      }
+    }
+    for (const child of node.childNodes) {
+      if (child.type === 'block') {
+        if (!available.has(child.nodeName)) {
+          throw new ReferenceError(
+            `Block "${child.nodeName}" has no matching slot in layout "${node.templatePath}"`
+          )
+        }
+        slots.set(child.nodeName, child.childNodes)
+      }
+    }
+    View.writeNodes(
+      layoutAst,
+      {
+        ...context,
+        renderDepth: context.renderDepth + 1,
+        slotMap: slots
+      },
+      limits,
+      sink
+    )
+  }
+
+  /**
+   * Render an included template.
+   * @description Resolves and renders the included AST.
+   * @param templatePath - Include path to resolve
+   * @param context - Current render context
+   * @param limits - Render limit settings
+   * @param sink - Receiver for rendered chunks
+   */
+  private static writeInclude(
+    templatePath: string,
+    context: Types.RenderContext,
+    limits: Types.RenderLimits,
+    sink: Types.RenderSink
+  ): void {
+    const includeAst = View.resolveAst(templatePath, context.renderDepth, 'include', limits)
+    View.writeNodes(
+      includeAst,
+      { ...context, renderDepth: context.renderDepth + 1, slotMap: null },
+      limits,
+      sink
+    )
+  }
+
+  /**
+   * Render a single AST node.
+   * @description Dispatches node by its type.
+   * @param node - Node to render
+   * @param context - Current render context
+   * @param limits - Render limit settings
+   * @param sink - Receiver for rendered chunks
+   */
+  private static writeNode(
+    node: Types.AstNode,
+    context: Types.RenderContext,
+    limits: Types.RenderLimits,
+    sink: Types.RenderSink
+  ): void {
+    if (node.type === 'text') {
+      sink(View.measure(context.renderBudget, node.textValue, limits.maxOutputSize))
+      return
+    }
+    if (node.type === 'var') {
+      const lookupValue = Eval.run(node.preparedExpr, context.scopeData)
+      const stringValue = lookupValue === null || lookupValue === undefined
+        ? ''
+        : String(lookupValue)
+      sink(View.measure(
+        context.renderBudget,
+        node.rawFlag ? stringValue : Helper.escape(stringValue),
+        limits.maxOutputSize
+      ))
+      return
+    }
+    if (node.type === 'include') {
+      View.writeInclude(node.templatePath, context, limits, sink)
+      return
+    }
+    if (node.type === 'if') {
+      for (const branch of node.ifBranches) {
+        if (Eval.run(branch.preparedExpr, context.scopeData)) {
+          View.writeNodes(branch.childNodes, context, limits, sink)
+          return
+        }
+      }
+      View.writeNodes(node.elseBranch, context, limits, sink)
+      return
+    }
+    if (node.type === 'each') {
+      View.writeEach(node, context, limits, sink)
+      return
+    }
+    if (node.type === 'extend') {
+      View.writeExtend(node, context, limits, sink)
+      return
+    }
+    if (node.type === 'slot') {
+      const filled = context.slotMap?.get(node.nodeName)
+      if (filled === undefined) {
+        View.writeNodes(node.childNodes, context, limits, sink)
+        return
+      }
+      View.writeNodes(
+        filled,
+        { ...context, slotMap: View.consumeSlot(context.slotMap, node.nodeName) },
+        limits,
+        sink
+      )
+      return
+    }
+    if (node.type === 'block') {
+      View.writeNodes(node.childNodes, context, limits, sink)
+    }
+  }
+
+  /**
+   * Render a list of nodes.
+   * @description Writes output for each child node.
+   * @param ast - Nodes to render
+   * @param context - Current render context
+   * @param limits - Render limit settings
+   * @param sink - Receiver for rendered chunks
+   */
+  private static writeNodes(
+    ast: readonly Types.AstNode[],
+    context: Types.RenderContext,
+    limits: Types.RenderLimits,
+    sink: Types.RenderSink
+  ): void {
+    for (const node of ast) {
+      View.writeNode(node, context, limits, sink)
     }
   }
 }

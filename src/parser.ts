@@ -1,5 +1,6 @@
 import type * as Types from '@app/types.ts'
 import Constant from '@app/constant.ts'
+import Eval from '@app/eval.ts'
 
 /**
  * DVE template parser.
@@ -48,7 +49,12 @@ export default class Parser {
       if (rawTag.startsWith('{{{')) {
         const content = Parser.unwrap(rawTag, 3)
         if (content) {
-          Parser.append(frameStack, rootNodes, { type: 'var', dataPath: content, rawFlag: true })
+          Parser.append(frameStack, rootNodes, {
+            type: 'var',
+            dataPath: content,
+            rawFlag: true,
+            preparedExpr: Eval.prepare(content)
+          })
         }
         continue
       }
@@ -135,7 +141,7 @@ export default class Parser {
       }
       const node: Types.AstIfNode = {
         type: 'if',
-        ifBranches: [{ testExpr: test, childNodes: [] }],
+        ifBranches: [{ testExpr: test, preparedExpr: Eval.prepare(test), childNodes: [] }],
         elseBranch: []
       }
       Parser.append(frameStack, rootNodes, node)
@@ -156,6 +162,7 @@ export default class Parser {
         type: 'each',
         dataPath: path,
         itemAlias: (asMatch?.[2] ?? 'item').trim(),
+        preparedExpr: Eval.prepare(path),
         childNodes: [],
         elseBranch: []
       }
@@ -186,7 +193,12 @@ export default class Parser {
     if (content.startsWith('#') || content.startsWith('/')) {
       throw new SyntaxError(`Unknown directive {{${content}}} in DVE template`)
     }
-    Parser.append(frameStack, rootNodes, { type: 'var', dataPath: content, rawFlag: false })
+    Parser.append(frameStack, rootNodes, {
+      type: 'var',
+      dataPath: content,
+      rawFlag: false,
+      preparedExpr: Eval.prepare(content)
+    })
   }
 
   /**
@@ -222,7 +234,11 @@ export default class Parser {
     if (!test) {
       throw new SyntaxError('Missing condition for {{else if}} in DVE template')
     }
-    frame.frameNode.ifBranches.push({ testExpr: test, childNodes: [] })
+    frame.frameNode.ifBranches.push({
+      testExpr: test,
+      preparedExpr: Eval.prepare(test),
+      childNodes: []
+    })
   }
 
   /**

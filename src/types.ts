@@ -5,6 +5,8 @@
 export interface AstIfBranch {
   /** Condition expression source */
   readonly testExpr: string
+  /** Prepared condition expression */
+  readonly preparedExpr: PreparedExpr
   /** Nodes rendered when condition holds */
   childNodes: AstNode[]
 }
@@ -50,17 +52,6 @@ export interface EngineOptions {
   readonly maxOutputSize?: number
   /** Maximum template size in bytes */
   readonly maxTemplateSize?: number
-}
-
-/**
- * Expression evaluation frame.
- * @description Tracks node and evaluation stage.
- */
-export interface EvalFrame {
-  /** Expression node being evaluated */
-  readonly evalNode: ExprNode
-  /** Current evaluation stage index */
-  evalStage: number
 }
 
 /**
@@ -149,6 +140,7 @@ export type AstIfNode = Extract<AstNode, { type: 'if' }>
  */
 export type AstNode =
   | (TaggedVariant<'type', 'each', { dataPath: string; itemAlias: string }> & {
+    preparedExpr: PreparedExpr
     childNodes: AstNode[]
     elseBranch: AstNode[]
   })
@@ -161,7 +153,9 @@ export type AstNode =
   | (TaggedVariant<'type', 'extend', { templatePath: string }> & { childNodes: AstNode[] })
   | TaggedVariant<'type', 'include', { templatePath: string }>
   | TaggedVariant<'type', 'text', { textValue: string }>
-  | TaggedVariant<'type', 'var', { dataPath: string; rawFlag: boolean }>
+  | (TaggedVariant<'type', 'var', { dataPath: string; rawFlag: boolean }> & {
+    preparedExpr: PreparedExpr
+  })
 
 /** Slot variant of an AST node. */
 export type AstSlotNode = Extract<AstNode, { type: 'slot' }>
@@ -221,9 +215,6 @@ export type DveEvent =
   | { readonly eventKind: 'view:rendered'; readonly eventName: string; readonly durationMs: number }
   | { readonly eventKind: 'view:error'; readonly eventName: string; readonly eventError: Error }
 
-/** Map of nodes to evaluated values. */
-export type EvalResultMap = Map<ExprNode, unknown>
-
 /**
  * Lifecycle event emit callback.
  * @description Receives each emitted engine event.
@@ -263,8 +254,17 @@ export type ExprToken =
 /** Map of identifier literal values. */
 export type IdentLiteralMap = Readonly<Record<string, unknown>>
 
-/** Streamed render output generator. */
-export type RenderStream = Generator<string>
+/**
+ * Prepared expression for rendering.
+ * @description Empty, path lookup, or parsed node.
+ */
+export type PreparedExpr =
+  | TaggedVariant<'kind', 'empty'>
+  | TaggedVariant<'kind', 'path', { pathSegs: readonly string[] }>
+  | TaggedVariant<'kind', 'node', { exprNode: ExprNode }>
+
+/** Render output chunk receiver. */
+export type RenderSink = (chunk: string) => void
 
 /**
  * Resolve template include path.
@@ -304,9 +304,6 @@ export type TaggedVariant<Tag extends string, K extends string, Shape = unknown>
     readonly [P in Tag]: K
   }
   & Readonly<Shape>
-
-/** Ternary variant of an expression node. */
-export type TernaryNode = Extract<ExprNode, { type: 'ternary' }>
 
 /** Any tokenizer operator symbol. */
 export type TokenOp = BinaryOp | StructuralOp | UnaryOp

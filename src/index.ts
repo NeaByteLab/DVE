@@ -148,7 +148,7 @@ export default class DVE {
 
   /**
    * Run render into a stream.
-   * @description Pulls render chunks into byte stream.
+   * @description Renders chunks eagerly into byte stream.
    * @param compiled - Compiled template result
    * @param name - Template name for events
    * @param data - Data scope for rendering
@@ -159,26 +159,23 @@ export default class DVE {
     name: string,
     data: Types.DataRecord
   ): ReadableStream<Uint8Array> {
-    const chunks = View.render(compiled.astNodes, data, this.limits)
     const renderStart = this.onEmit ? performance.now() : 0
     return new ReadableStream<Uint8Array>({
-      pull: (controller) => {
+      start: (controller) => {
         try {
-          let next = chunks.next()
-          while (!next.done && next.value === '') {
-            next = chunks.next()
-          }
-          if (next.done) {
-            controller.close()
-            this.onEmit?.({
-              eventKind: 'view:rendered',
-              eventName: name,
-              durationMs: performance.now() - renderStart
-            })
-            return
-          }
-          this.onChunk?.(next.value, name)
-          controller.enqueue(Constant.encoder.encode(next.value))
+          View.render(compiled.astNodes, data, this.limits, (chunk) => {
+            if (chunk === '') {
+              return
+            }
+            this.onChunk?.(chunk, name)
+            controller.enqueue(Constant.encoder.encode(chunk))
+          })
+          controller.close()
+          this.onEmit?.({
+            eventKind: 'view:rendered',
+            eventName: name,
+            durationMs: performance.now() - renderStart
+          })
         } catch (renderError) {
           const failure = Helper.toError(renderError)
           this.onEmit?.({ eventKind: 'view:error', eventName: name, eventError: failure })
@@ -200,16 +197,14 @@ export default class DVE {
   private runToString(compiled: Types.CompileResult, name: string, data: Types.DataRecord): string {
     const renderStart = this.onEmit ? performance.now() : 0
     try {
-      let outputHtml = ''
-      for (const chunk of View.render(compiled.astNodes, data, this.limits)) {
-        outputHtml += chunk
-      }
+      const parts: string[] = []
+      View.render(compiled.astNodes, data, this.limits, (chunk) => parts.push(chunk))
       this.onEmit?.({
         eventKind: 'view:rendered',
         eventName: name,
         durationMs: performance.now() - renderStart
       })
-      return outputHtml
+      return parts.join('')
     } catch (renderError) {
       this.fail(name, renderError)
     }

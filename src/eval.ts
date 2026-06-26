@@ -18,20 +18,53 @@ export default class Eval {
    * @throws SyntaxError on invalid expression syntax
    */
   static evaluate(expression: string, scope: Types.DataRecord): unknown {
+    return Eval.run(Eval.prepare(expression), scope)
+  }
+
+  /**
+   * Prepare an expression for rendering.
+   * @description Resolves path or parses node once.
+   * @param expression - Expression source to prepare
+   * @returns Prepared path or parsed node form
+   * @throws SyntaxError on invalid expression syntax
+   */
+  static prepare(expression: string): Types.PreparedExpr {
     const trimmedExpression = expression.trim()
     if (!trimmedExpression) {
-      return undefined
+      return { kind: 'empty' }
     }
     if (
       !Object.hasOwn(Constant.identLiterals, trimmedExpression) &&
       Constant.simplePathRegex.test(trimmedExpression)
     ) {
-      return Helper.lookup(scope, trimmedExpression)
+      return { kind: 'path', pathSegs: trimmedExpression.split('.') }
     }
     const exprParser = new Expression(Tokenizer.tokenize(trimmedExpression))
     const astNode = exprParser.parse()
     exprParser.assertEnd()
-    return Eval.evalNode(astNode, scope)
+    return { kind: 'node', exprNode: astNode }
+  }
+
+  /**
+   * Run a prepared expression.
+   * @description Looks up path or evaluates node tree.
+   * @param prepared - Prepared expression form
+   * @param scope - Data scope for lookups
+   * @returns Evaluated expression result value
+   */
+  static run(prepared: Types.PreparedExpr, scope: Types.DataRecord): unknown {
+    if (prepared.kind === 'empty') {
+      return undefined
+    }
+    if (prepared.kind === 'path') {
+      const segs = prepared.pathSegs
+      let value: unknown = Helper.readOwn(scope, segs[0]!)
+      for (let index = 1; index < segs.length; index++) {
+        value = Helper.readOwn(value, segs[index]!)
+      }
+      return value
+    }
+    return Eval.evalNode(prepared.exprNode, scope)
   }
 
   /**
@@ -41,37 +74,32 @@ export default class Eval {
    * @throws SyntaxError on invalid expression syntax
    */
   static validateExpression(expression: string): void {
-    const trimmedExpression = expression.trim()
-    if (!trimmedExpression) {
-      return
-    }
-    if (
-      !Object.hasOwn(Constant.identLiterals, trimmedExpression) &&
-      Constant.simplePathRegex.test(trimmedExpression)
-    ) {
-      return
-    }
-    const exprParser = new Expression(Tokenizer.tokenize(trimmedExpression))
-    exprParser.parse()
-    exprParser.assertEnd()
+    Eval.prepare(expression)
   }
 
   /**
    * Apply a binary operator.
-   * @description Runs the operator handler on operands.
+   * @description Evaluates operands with short-circuit logic.
    * @param node - Binary expression node
-   * @param left - Evaluated left operand
-   * @param right - Evaluated right operand
+   * @param scope - Data scope for lookups
    * @returns Result of the binary operation
    */
-  private static evalBinary(
-    node: Types.ExprBinaryNode,
-    left: unknown,
-    right: unknown
-  ): unknown {
+  private static evalBinary(node: Types.ExprBinaryNode, scope: Types.DataRecord): unknown {
+    const leftValue = Eval.evalNode(node.leftNode, scope)
+    if (node.opSymbol === '&&') {
+      return leftValue ? Eval.evalNode(node.rightNode, scope) : leftValue
+    }
+    if (node.opSymbol === '||') {
+      return leftValue ? leftValue : Eval.evalNode(node.rightNode, scope)
+    }
+    if (node.opSymbol === '??') {
+      return leftValue !== null && leftValue !== undefined
+        ? leftValue
+        : Eval.evalNode(node.rightNode, scope)
+    }
     return Constant.binaryOps[node.opSymbol as Exclude<Types.BinaryOp, '&&' | '||' | '??'>](
-      left as never,
-      right as never
+      leftValue as never,
+      Eval.evalNode(node.rightNode, scope) as never
     )
   }
 
@@ -91,54 +119,30 @@ export default class Eval {
 
   /**
    * Evaluate an expression node tree.
-   * @description Walks the node tree using an explicit stack.
-   * @param rootNode - Root expression node
+   * @description Walks the node tree by direct recursion.
+   * @param node - Expression node to evaluate
    * @param scope - Data scope for lookups
-   * @returns Evaluated value of root node
+   * @returns Evaluated value of the node
    */
-  private static evalNode(rootNode: Types.ExprNode, scope: Types.DataRecord): unknown {
-    const results: Types.EvalResultMap = new Map()
-    const stack: Types.EvalFrame[] = [{ evalNode: rootNode, evalStage: 0 }]
-    while (stack.length > 0) {
-      const frame = stack[stack.length - 1]!
-      const node = frame.evalNode
-      if (node.type === 'literal') {
-        results.set(node, node.literalValue)
-        stack.pop()
-        continue
-      }
-      if (node.type === 'ident') {
-        results.set(node, Eval.evalIdent(node.identName, scope))
-        stack.pop()
-        continue
-      }
-      if (node.type === 'member') {
-        if (frame.evalStage === 0) {
-          frame.evalStage = 1
-          stack.push({ evalNode: node.objectNode, evalStage: 0 })
-          continue
-        }
-        results.set(node, Helper.readOwn(results.get(node.objectNode), node.propertyName))
-        stack.pop()
-        continue
-      }
-      if (node.type === 'unary') {
-        if (frame.evalStage === 0) {
-          frame.evalStage = 1
-          stack.push({ evalNode: node.argNode, evalStage: 0 })
-          continue
-        }
-        results.set(node, Eval.evalUnary(node.opSymbol, results.get(node.argNode)))
-        stack.pop()
-        continue
-      }
-      if (node.type === 'binary') {
-        Eval.stepBinary(frame, node, results, stack)
-        continue
-      }
-      Eval.stepTernary(frame, node, results, stack)
+  private static evalNode(node: Types.ExprNode, scope: Types.DataRecord): unknown {
+    if (node.type === 'literal') {
+      return node.literalValue
     }
-    return results.get(rootNode)
+    if (node.type === 'ident') {
+      return Eval.evalIdent(node.identName, scope)
+    }
+    if (node.type === 'member') {
+      return Helper.readOwn(Eval.evalNode(node.objectNode, scope), node.propertyName)
+    }
+    if (node.type === 'unary') {
+      return Eval.evalUnary(node.opSymbol, Eval.evalNode(node.argNode, scope))
+    }
+    if (node.type === 'ternary') {
+      return Eval.evalNode(node.testNode, scope)
+        ? Eval.evalNode(node.thenNode, scope)
+        : Eval.evalNode(node.elseNode, scope)
+    }
+    return Eval.evalBinary(node, scope)
   }
 
   /**
@@ -157,88 +161,5 @@ export default class Eval {
       case '-':
         return -Number(argValue)
     }
-  }
-
-  /**
-   * Step a binary node evaluation.
-   * @description Handles operands and short-circuit logic stages.
-   * @param frame - Current evaluation frame
-   * @param node - Binary expression node
-   * @param results - Map of node results
-   * @param stack - Evaluation frame stack
-   */
-  private static stepBinary(
-    frame: Types.EvalFrame,
-    node: Types.ExprBinaryNode,
-    results: Types.EvalResultMap,
-    stack: Types.EvalFrame[]
-  ): void {
-    if (frame.evalStage === 0) {
-      frame.evalStage = 1
-      stack.push({ evalNode: node.leftNode, evalStage: 0 })
-      return
-    }
-    const leftValue = results.get(node.leftNode)
-    if (frame.evalStage === 1) {
-      if (node.opSymbol === '&&' && !leftValue) {
-        results.set(node, leftValue)
-        stack.pop()
-        return
-      }
-      if (node.opSymbol === '||' && leftValue) {
-        results.set(node, leftValue)
-        stack.pop()
-        return
-      }
-      if (node.opSymbol === '??' && leftValue !== null && leftValue !== undefined) {
-        results.set(node, leftValue)
-        stack.pop()
-        return
-      }
-      frame.evalStage = 2
-      stack.push({ evalNode: node.rightNode, evalStage: 0 })
-      return
-    }
-    const rightValue = results.get(node.rightNode)
-    if (node.opSymbol === '&&' || node.opSymbol === '||') {
-      results.set(node, rightValue)
-    } else if (node.opSymbol === '??') {
-      results.set(node, leftValue ?? rightValue)
-    } else {
-      results.set(node, Eval.evalBinary(node, leftValue, rightValue))
-    }
-    stack.pop()
-  }
-
-  /**
-   * Step a ternary node evaluation.
-   * @description Evaluates test then chosen branch stages.
-   * @param frame - Current evaluation frame
-   * @param node - Ternary expression node
-   * @param results - Map of node results
-   * @param stack - Evaluation frame stack
-   */
-  private static stepTernary(
-    frame: Types.EvalFrame,
-    node: Types.TernaryNode,
-    results: Types.EvalResultMap,
-    stack: Types.EvalFrame[]
-  ): void {
-    if (frame.evalStage === 0) {
-      frame.evalStage = 1
-      stack.push({ evalNode: node.testNode, evalStage: 0 })
-      return
-    }
-    if (frame.evalStage === 1) {
-      frame.evalStage = 2
-      stack.push({
-        evalNode: results.get(node.testNode) ? node.thenNode : node.elseNode,
-        evalStage: 0
-      })
-      return
-    }
-    const chosen = results.get(node.testNode) ? node.thenNode : node.elseNode
-    results.set(node, results.get(chosen))
-    stack.pop()
   }
 }

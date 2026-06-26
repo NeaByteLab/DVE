@@ -17,39 +17,6 @@ export default class Helper {
   }
 
   /**
-   * Resolve value at dotted path.
-   * @description Walks dot-separated path through nested objects.
-   * @param dataObject - Root object to traverse
-   * @param dataPath - Dot-separated property path
-   * @returns Value found at path
-   */
-  static lookup(dataObject: unknown, dataPath: string): unknown {
-    let currentValue: unknown = dataObject
-    let scanStart = 0
-    const pathLength = dataPath.length
-    while (scanStart <= pathLength) {
-      let scanEnd = dataPath.indexOf('.', scanStart)
-      if (scanEnd === -1) {
-        scanEnd = pathLength
-      }
-      let segStart = scanStart
-      let segEnd = scanEnd
-      while (segStart < segEnd && dataPath.charCodeAt(segStart) === 32) {
-        segStart++
-      }
-      while (segEnd > segStart && dataPath.charCodeAt(segEnd - 1) === 32) {
-        segEnd--
-      }
-      if (segEnd > segStart) {
-        const pathSegment = dataPath.slice(segStart, segEnd)
-        currentValue = Helper.readOwn(currentValue, pathSegment)
-      }
-      scanStart = scanEnd + 1
-    }
-    return currentValue
-  }
-
-  /**
    * Read own property safely.
    * @description Returns property only when owned by base.
    * @param base - Object or string to read
