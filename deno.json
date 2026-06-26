@@ -59,11 +59,13 @@
   "nodeModulesDir": "auto",
   "tasks": {
     "check": "deno fmt . && deno lint src/ && deno check src/",
+    "bench": "deno bench benchmark/",
     "test": "deno test tests/"
   },
   "imports": {
     "@std/assert": "jsr:@std/assert@^1.0.19",
     "@app/": "./src/",
+    "@bench/": "./benchmark/",
     "@tests/": "./tests/"
   },
   "publish": {
