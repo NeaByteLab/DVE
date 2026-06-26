@@ -95,6 +95,20 @@ Deno.test('DVE#render each exposes parent-scope variables', () => {
   )
 })
 
+Deno.test('DVE#render each does not leak loop scope between sibling loops', () => {
+  const tpl = '{{#each a as x}}{{@index}}{{/each}}|{{#each b as y}}{{@index}}:{{y}}{{/each}}'
+  assertEquals(render(tpl, { a: [0, 0, 0], b: ['p', 'q'] }), '012|0:p1:q')
+})
+
+Deno.test('DVE#render each meta vars resolve via the simple path', () => {
+  const tpl = '{{#each xs as x}}{{@first}}/{{@last}}/{{@index}}/{{@length}};{{/each}}'
+  assertEquals(render(tpl, { xs: ['a', 'b'] }), 'true/false/0/2;false/true/1/2;')
+})
+
+Deno.test('DVE#render each keeps parent scope across reused iterations', () => {
+  assertEquals(render('{{#each xs as x}}{{t}}{{x}}{{/each}}', { t: 'T', xs: [1, 2] }), 'T1T2')
+})
+
 Deno.test('DVE#render each renders all items', () => {
   assertEquals(render('{{#each items as x}}{{x}},{{/each}}', { items: [1, 2, 3] }), '1,2,3,')
 })

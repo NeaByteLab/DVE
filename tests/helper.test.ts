@@ -17,35 +17,6 @@ Deno.test('Helper#escape on empty string returns empty string', () => {
   assertEquals(Helper.escape(''), '')
 })
 
-Deno.test('Helper#lookup does not resolve inherited members', () => {
-  assertEquals(Helper.lookup({ a: {} }, 'a.constructor'), undefined)
-  assertEquals(Helper.lookup({ a: {} }, 'a.toString'), undefined)
-})
-
-Deno.test('Helper#lookup reads own string length', () => {
-  assertEquals(Helper.lookup({ a: 'hello' }, 'a.length'), 5)
-})
-
-Deno.test('Helper#lookup resolves a deep path', () => {
-  assertEquals(Helper.lookup({ a: { b: { c: 9 } } }, 'a.b.c'), 9)
-})
-
-Deno.test('Helper#lookup resolves a single segment', () => {
-  assertEquals(Helper.lookup({ name: 'Nea' }, 'name'), 'Nea')
-})
-
-Deno.test('Helper#lookup returns undefined for a missing segment', () => {
-  assertEquals(Helper.lookup({ a: {} }, 'a.b.c'), undefined)
-})
-
-Deno.test('Helper#lookup returns undefined when traversing null', () => {
-  assertEquals(Helper.lookup({ a: null }, 'a.b'), undefined)
-})
-
-Deno.test('Helper#lookup tolerates whitespace around segments', () => {
-  assertEquals(Helper.lookup({ a: { b: 1 } }, ' a . b '), 1)
-})
-
 Deno.test('Helper#readOwn does not read inherited property', () => {
   assertEquals(Helper.readOwn({}, 'hasOwnProperty'), undefined)
 })

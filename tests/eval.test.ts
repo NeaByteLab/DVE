@@ -10,6 +10,27 @@ Deno.test('Eval#evaluate arithmetic operators', () => {
   assertEquals(Eval.evaluate('a % b', { a: 10, b: 3 }), 1)
 })
 
+Deno.test('Eval#evaluate path does not resolve inherited members', () => {
+  assertEquals(Eval.evaluate('a.constructor', { a: {} }), undefined)
+  assertEquals(Eval.evaluate('a.toString', { a: {} }), undefined)
+})
+
+Deno.test('Eval#evaluate path reads own string length', () => {
+  assertEquals(Eval.evaluate('a.length', { a: 'hello' }), 5)
+})
+
+Deno.test('Eval#evaluate path resolves a deep segment chain', () => {
+  assertEquals(Eval.evaluate('a.b.c', { a: { b: { c: 9 } } }), 9)
+})
+
+Deno.test('Eval#evaluate path returns undefined for a missing segment', () => {
+  assertEquals(Eval.evaluate('a.b.c', { a: {} }), undefined)
+})
+
+Deno.test('Eval#evaluate path returns undefined when traversing null', () => {
+  assertEquals(Eval.evaluate('a.b', { a: null }), undefined)
+})
+
 Deno.test('Eval#evaluate bare boolean keyword resolves to its literal value', () => {
   assertEquals(Eval.evaluate('true', {}), true)
   assertEquals(Eval.evaluate('false', {}), false)
