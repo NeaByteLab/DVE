@@ -119,6 +119,16 @@ deno task test
 
 - Tests live under `tests/` (dve, eval, expression, helper, parser, and tokenizer tests).
 
+## Benchmarks
+
+**Performance benchmarks** - run with `deno bench`:
+
+```bash
+deno task bench
+```
+
+- Benchmarks and results live in [benchmark/README.md](benchmark/README.md).
+
 ## License
 
 This project is licensed under the MIT license. See the [LICENSE](LICENSE) file for details.
