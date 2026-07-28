@@ -125,14 +125,14 @@ export default class Eval {
    * @returns Evaluated value of the node
    */
   private static evalNode(node: Types.ExprNode, scope: Types.DataRecord): unknown {
-    if (node.type === 'literal') {
-      return node.literalValue
-    }
     if (node.type === 'ident') {
       return Eval.evalIdent(node.identName, scope)
     }
     if (node.type === 'member') {
       return Helper.readOwn(Eval.evalNode(node.objectNode, scope), node.propertyName)
+    }
+    if (node.type === 'literal') {
+      return node.literalValue
     }
     if (node.type === 'unary') {
       return Eval.evalUnary(node.opSymbol, Eval.evalNode(node.argNode, scope))

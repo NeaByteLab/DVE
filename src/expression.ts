@@ -179,12 +179,7 @@ export default class Expression {
    * @returns Precedence level or negative one
    */
   private precedenceOf(op: string): number {
-    for (let level = 0; level < Constant.binaryPrecedence.length; level++) {
-      if (Constant.binaryPrecedence[level]!.includes(op as Types.BinaryOp)) {
-        return level + 1
-      }
-    }
-    return -1
+    return Constant.precedenceByOp.get(op) ?? -1
   }
 
   /**

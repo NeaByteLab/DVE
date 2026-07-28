@@ -22,11 +22,20 @@ export default class Tokenizer {
         cursorIndex++
         continue
       }
-      const matchedOp = Constant.operators.find((op) => expressionText.startsWith(op, cursorIndex))
-      if (matchedOp) {
-        exprTokens.push({ kind: 'op', tokenValue: matchedOp })
-        cursorIndex += matchedOp.length
-        continue
+      const opBucket = Constant.operatorsByFirstChar.get(currentChar)
+      if (opBucket) {
+        let matchedOp: Types.TokenOp | undefined
+        for (let opIndex = 0; opIndex < opBucket.length; opIndex++) {
+          if (expressionText.startsWith(opBucket[opIndex]!, cursorIndex)) {
+            matchedOp = opBucket[opIndex]
+            break
+          }
+        }
+        if (matchedOp) {
+          exprTokens.push({ kind: 'op', tokenValue: matchedOp })
+          cursorIndex += matchedOp.length
+          continue
+        }
       }
       if (currentChar === "'" || currentChar === '"') {
         const [stringValue, nextIndex] = Tokenizer.readString(expressionText, cursorIndex)

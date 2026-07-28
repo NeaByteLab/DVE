@@ -74,7 +74,34 @@ export default class Constant {
   ]
   /** Supported unary operators */
   static readonly unaryOps: readonly Types.UnaryOp[] = ['!', '+', '-']
-  /** Binary operator evaluation map */
+  /** Operators grouped by first character */
+  static readonly operatorsByFirstChar: ReadonlyMap<string, readonly Types.TokenOp[]> = (() => {
+    const grouped = new Map<string, Types.TokenOp[]>()
+    for (const op of Constant.operators) {
+      const bucket = grouped.get(op[0]!)
+      if (bucket) {
+        bucket.push(op)
+      } else {
+        grouped.set(op[0]!, [op])
+      }
+    }
+    for (const bucket of grouped.values()) {
+      bucket.sort((left, right) => right.length - left.length)
+    }
+    return grouped
+  })()
+
+  /** Precedence level keyed by operator */
+  static readonly precedenceByOp: ReadonlyMap<string, number> = (() => {
+    const table = new Map<string, number>()
+    for (let level = 0; level < Constant.binaryPrecedence.length; level++) {
+      for (const op of Constant.binaryPrecedence[level]!) {
+        table.set(op, level + 1)
+      }
+    }
+    return table
+  })()
+  /** Eager binary operator handler map */
   static readonly binaryOps: Types.BinaryOpMap = {
     '===': (l, r) => l === r,
     '!==': (l, r) => l !== r,

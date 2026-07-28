@@ -219,13 +219,12 @@ export default class View {
     if (!slots || !slots.has(name)) {
       return slots
     }
-    const remaining: Types.SlotDraftMap = new Map()
-    for (const [slotName, nodes] of slots) {
-      if (slotName !== name) {
-        remaining.set(slotName, nodes)
-      }
+    if (slots.size === 1) {
+      return null
     }
-    return remaining.size === 0 ? null : remaining
+    const remaining: Types.SlotDraftMap = new Map(slots)
+    remaining.delete(name)
+    return remaining
   }
 
   /**
@@ -332,14 +331,22 @@ export default class View {
         `Template render exceeded ${limits.maxRenderIterations} total iterations`
       )
     }
+    const itemAlias = node.itemAlias
+    const childNodes = node.childNodes
+    const lastIndex = length - 1
     const scopeData: Types.DataRecord = { ...context.scopeData, '@length': length }
-    const childContext: Types.RenderContext = { ...context, scopeData }
+    const childContext: Types.RenderContext = {
+      scopeData,
+      renderDepth: context.renderDepth,
+      renderBudget: context.renderBudget,
+      slotMap: context.slotMap
+    }
     for (let index = 0; index < length; index++) {
-      scopeData[node.itemAlias] = lookupValue[index]
+      scopeData[itemAlias] = lookupValue[index]
       scopeData['@index'] = index
       scopeData['@first'] = index === 0
-      scopeData['@last'] = index === length - 1
-      View.writeNodes(node.childNodes, childContext, limits, sink)
+      scopeData['@last'] = index === lastIndex
+      View.writeNodes(childNodes, childContext, limits, sink)
     }
   }
 
@@ -365,12 +372,7 @@ export default class View {
       new Set<string>(),
       limits
     )
-    const slots: Types.SlotDraftMap = new Map()
-    if (context.slotMap) {
-      for (const [name, nodes] of context.slotMap) {
-        slots.set(name, nodes)
-      }
-    }
+    const slots: Types.SlotDraftMap = context.slotMap ? new Map(context.slotMap) : new Map()
     for (const child of node.childNodes) {
       if (child.type === 'block') {
         if (!available.has(child.nodeName)) {
@@ -384,8 +386,9 @@ export default class View {
     View.writeNodes(
       layoutAst,
       {
-        ...context,
+        scopeData: context.scopeData,
         renderDepth: context.renderDepth + 1,
+        renderBudget: context.renderBudget,
         slotMap: slots
       },
       limits,
@@ -410,7 +413,12 @@ export default class View {
     const includeAst = View.resolveAst(templatePath, context.renderDepth, 'include', limits)
     View.writeNodes(
       includeAst,
-      { ...context, renderDepth: context.renderDepth + 1, slotMap: null },
+      {
+        scopeData: context.scopeData,
+        renderDepth: context.renderDepth + 1,
+        renderBudget: context.renderBudget,
+        slotMap: null
+      },
       limits,
       sink
     )
@@ -446,10 +454,6 @@ export default class View {
       ))
       return
     }
-    if (node.type === 'include') {
-      View.writeInclude(node.templatePath, context, limits, sink)
-      return
-    }
     if (node.type === 'if') {
       for (const branch of node.ifBranches) {
         if (Eval.run(branch.preparedExpr, context.scopeData)) {
@@ -464,6 +468,10 @@ export default class View {
       View.writeEach(node, context, limits, sink)
       return
     }
+    if (node.type === 'include') {
+      View.writeInclude(node.templatePath, context, limits, sink)
+      return
+    }
     if (node.type === 'extend') {
       View.writeExtend(node, context, limits, sink)
       return
@@ -476,7 +484,12 @@ export default class View {
       }
       View.writeNodes(
         filled,
-        { ...context, slotMap: View.consumeSlot(context.slotMap, node.nodeName) },
+        {
+          scopeData: context.scopeData,
+          renderDepth: context.renderDepth,
+          renderBudget: context.renderBudget,
+          slotMap: View.consumeSlot(context.slotMap, node.nodeName)
+        },
         limits,
         sink
       )
