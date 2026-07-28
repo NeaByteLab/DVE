@@ -2,25 +2,25 @@ import type * as Types from '@app/types.ts'
 import Constant from '@app/constant.ts'
 
 /**
- * Template engine helper utilities.
- * @description Provides escaping and safe property lookup.
+ * Shared utility helper functions.
+ * @description Static helpers for escaping and lookups.
  */
 export default class Helper {
   /**
-   * Escape HTML special characters.
-   * @description Replaces unsafe characters with HTML entities.
+   * Escape HTML-sensitive characters.
+   * @description Replaces reserved characters with entities.
    * @param text - Raw text to escape
-   * @returns HTML-safe escaped string
+   * @returns Escaped HTML-safe string
    */
   static escape(text: string): string {
     return text.replace(Constant.htmlEscapeRegex, (ch) => Constant.htmlEscapeMap[ch]!)
   }
 
   /**
-   * Read own property safely.
-   * @description Returns property only when owned by base.
-   * @param base - Object or string to read
-   * @param key - Property name to access
+   * Read an own property safely.
+   * @description Returns undefined for missing or invalid.
+   * @param base - Source value to read from
+   * @param key - Property name to read
    * @returns Property value or undefined
    */
   static readOwn(base: unknown, key: string): unknown {
@@ -37,10 +37,10 @@ export default class Helper {
   }
 
   /**
-   * Normalize value into Error.
-   * @description Wraps non-Error values in Error instance.
+   * Coerce an unknown value to Error.
+   * @description Wraps non-error values in an Error.
    * @param value - Value to convert
-   * @returns Error instance for value
+   * @returns Error instance for the value
    */
   static toError(value: unknown): Error {
     return value instanceof Error ? value : new Error(String(value))

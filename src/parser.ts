@@ -3,17 +3,18 @@ import Constant from '@app/constant.ts'
 import Eval from '@app/eval.ts'
 
 /**
- * DVE template parser.
- * @description Builds AST nodes from template text.
+ * Template parser building an AST.
+ * @description Scans template tags into a node tree.
  */
 export default class Parser {
   /**
-   * Parse template into AST nodes.
-   * @description Scans tags and text into node tree.
-   * @param templateText - Template source to parse
-   * @param maxTemplateSize - Maximum allowed template length
-   * @returns Parsed abstract syntax tree nodes
-   * @throws RangeError when template exceeds maximum size
+   * Parse template text into nodes.
+   * @description Scans tags, text, and nested blocks.
+   * @param templateText - Raw template source
+   * @param maxTemplateSize - Maximum allowed size
+   * @returns Parsed top-level template nodes
+   * @throws RangeError when template is too large
+   * @throws SyntaxError when a block is unclosed
    */
   static parse(
     templateText: string,
@@ -75,10 +76,10 @@ export default class Parser {
   }
 
   /**
-   * Append node to current target.
-   * @description Pushes node into active frame nodes.
-   * @param frameStack - Active parser frame stack
-   * @param rootNodes - Root node collection
+   * Append a node to the current target.
+   * @description Adds node to active frame or root.
+   * @param frameStack - Open frame stack
+   * @param rootNodes - Root node list
    * @param node - Node to append
    */
   private static append(
@@ -90,11 +91,11 @@ export default class Parser {
   }
 
   /**
-   * Close the current open frame.
-   * @description Pops frame when kind matches expectation.
-   * @param frameStack - Active parser frame stack
-   * @param kind - Expected frame kind to close
-   * @throws SyntaxError on mismatched closing tag
+   * Close the top open frame.
+   * @description Validates kind before popping frame.
+   * @param frameStack - Open frame stack
+   * @param kind - Expected frame kind
+   * @throws SyntaxError when kind mismatches
    */
   private static closeFrame(frameStack: Types.DveStackFrame[], kind: Types.AstFrameKind): void {
     const frame = frameStack[frameStack.length - 1]
@@ -105,12 +106,12 @@ export default class Parser {
   }
 
   /**
-   * Process a directive tag body.
-   * @description Dispatches tag content to node builders.
-   * @param frameStack - Active parser frame stack
-   * @param rootNodes - Root node collection
-   * @param content - Trimmed tag inner content
-   * @throws SyntaxError on unknown or malformed directive
+   * Interpret a tag content directive.
+   * @description Dispatches includes, blocks, and vars.
+   * @param frameStack - Open frame stack
+   * @param rootNodes - Root node list
+   * @param content - Trimmed tag content
+   * @throws SyntaxError for invalid directives
    */
   private static consumeTag(
     frameStack: Types.DveStackFrame[],
@@ -202,11 +203,11 @@ export default class Parser {
   }
 
   /**
-   * Handle an else directive.
-   * @description Activates else branch or adds condition.
-   * @param frameStack - Active parser frame stack
-   * @param content - Trimmed else tag content
-   * @throws SyntaxError on misplaced else directive
+   * Handle an else or else-if tag.
+   * @description Toggles or adds a branch to frame.
+   * @param frameStack - Open frame stack
+   * @param content - Trimmed tag content
+   * @throws SyntaxError when else is misplaced
    */
   private static handleElse(frameStack: Types.DveStackFrame[], content: string): void {
     const frame = frameStack[frameStack.length - 1]
@@ -242,31 +243,31 @@ export default class Parser {
   }
 
   /**
-   * Detect left trim marker.
-   * @description Reports whether tag trims preceding text.
-   * @param rawTag - Raw matched tag text
-   * @returns True when tag trims left whitespace
+   * Test a tag for left trim marker.
+   * @description Detects a leading tilde marker.
+   * @param rawTag - Full raw tag text
+   * @returns True when left trim requested
    */
   private static isTrimLeft(rawTag: string): boolean {
     return /^\{\{\{?~/.test(rawTag)
   }
 
   /**
-   * Detect right trim marker.
-   * @description Reports whether tag trims following text.
-   * @param rawTag - Raw matched tag text
-   * @returns True when tag trims right whitespace
+   * Test a tag for right trim marker.
+   * @description Detects a trailing tilde marker.
+   * @param rawTag - Full raw tag text
+   * @returns True when right trim requested
    */
   private static isTrimRight(rawTag: string): boolean {
     return /~\}?\}\}$/.test(rawTag)
   }
 
   /**
-   * Open a named block frame.
-   * @description Creates block or slot node frame.
-   * @param frameStack - Active parser frame stack
-   * @param rootNodes - Root node collection
-   * @param kind - Named frame kind
+   * Open a named block or slot frame.
+   * @description Appends node and pushes a frame.
+   * @param frameStack - Open frame stack
+   * @param rootNodes - Root node list
+   * @param kind - Named directive kind
    * @param name - Block or slot name
    * @throws SyntaxError when name is missing
    */
@@ -289,11 +290,11 @@ export default class Parser {
   }
 
   /**
-   * Push a frame onto stack.
-   * @description Guards nesting depth before pushing frame.
-   * @param frameStack - Active parser frame stack
+   * Push a frame onto the stack.
+   * @description Guards against excessive nesting depth.
+   * @param frameStack - Open frame stack
    * @param frame - Frame to push
-   * @throws SyntaxError when block nesting exceeded
+   * @throws SyntaxError when depth limit is exceeded
    */
   private static pushFrame(frameStack: Types.DveStackFrame[], frame: Types.DveStackFrame): void {
     if (frameStack.length >= Constant.maxBlockDepth) {
@@ -305,13 +306,13 @@ export default class Parser {
   }
 
   /**
-   * Push a text node.
-   * @description Trims then appends non-empty text node.
-   * @param frameStack - Active parser frame stack
-   * @param rootNodes - Root node collection
-   * @param text - Raw text segment
-   * @param trimLeading - Trim leading whitespace flag
-   * @param trimTrailing - Trim trailing whitespace flag
+   * Push text with optional trimming.
+   * @description Trims edges and skips empty text.
+   * @param frameStack - Open frame stack
+   * @param rootNodes - Root node list
+   * @param text - Raw text slice
+   * @param trimLeading - Trim leading whitespace
+   * @param trimTrailing - Trim trailing whitespace
    */
   private static pushText(
     frameStack: Types.DveStackFrame[],
@@ -333,11 +334,11 @@ export default class Parser {
   }
 
   /**
-   * Resolve the append target nodes.
-   * @description Returns node array for active frame.
-   * @param frameStack - Active parser frame stack
-   * @param rootNodes - Root node collection
-   * @returns Node array to append into
+   * Resolve the current append target.
+   * @description Chooses branch, else, or root list.
+   * @param frameStack - Open frame stack
+   * @param rootNodes - Root node list
+   * @returns Node list to append into
    */
   private static targetNodes(
     frameStack: Types.DveStackFrame[],
@@ -359,9 +360,9 @@ export default class Parser {
   }
 
   /**
-   * Unwrap tag delimiters and markers.
-   * @description Strips fences and trim markers from tag.
-   * @param rawTag - Raw matched tag text
+   * Strip fences and trim markers.
+   * @description Removes delimiters and tilde markers.
+   * @param rawTag - Full raw tag text
    * @param fence - Delimiter length to strip
    * @returns Trimmed inner tag content
    */

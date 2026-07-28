@@ -2,16 +2,15 @@ import type * as Types from '@app/types.ts'
 import Constant from '@app/constant.ts'
 
 /**
- * DVE expression tokenizer.
- * @description Splits expression text into typed tokens.
+ * Expression lexer producing tokens.
+ * @description Scans source into typed expression tokens.
  */
 export default class Tokenizer {
   /**
-   * Tokenize a DVE expression.
-   * @description Converts expression text into token list.
-   * @param expressionText - Source expression to tokenize
-   * @returns Array of parsed expression tokens
-   * @throws SyntaxError on invalid token or literal
+   * Tokenize an expression string.
+   * @description Scans operators, numbers, strings, idents.
+   * @param expressionText - Expression source text
+   * @returns Ordered list of expression tokens
    */
   static tokenize(expressionText: string): Types.ExprToken[] {
     const exprTokens: Types.ExprToken[] = []
@@ -94,9 +93,9 @@ export default class Tokenizer {
   }
 
   /**
-   * Check for decimal digit.
-   * @description Reports whether character is digit zero-nine.
-   * @param inputChar - Single character to test
+   * Test for a decimal digit.
+   * @description Checks character in zero to nine.
+   * @param inputChar - Character to test
    * @returns True when character is a digit
    */
   private static isDigitChar(inputChar: string): boolean {
@@ -104,10 +103,10 @@ export default class Tokenizer {
   }
 
   /**
-   * Check for hexadecimal digits.
-   * @description Reports whether all characters are hex digits.
-   * @param text - String of characters to test
-   * @returns True when every character is hexadecimal
+   * Test a string for hex digits.
+   * @description Returns false on any non-hex character.
+   * @param text - Text to validate
+   * @returns True when all characters are hex
    */
   private static isHexDigits(text: string): boolean {
     for (let index = 0; index < text.length; index++) {
@@ -123,10 +122,10 @@ export default class Tokenizer {
   }
 
   /**
-   * Check for identifier start.
-   * @description Reports whether character begins an identifier.
-   * @param inputChar - Single character to test
-   * @returns True when character starts an identifier
+   * Test for identifier start character.
+   * @description Allows letters, underscore, dollar, at.
+   * @param inputChar - Character to test
+   * @returns True when valid identifier start
    */
   private static isIdentStart(inputChar: string): boolean {
     return (
@@ -139,19 +138,19 @@ export default class Tokenizer {
   }
 
   /**
-   * Check for identifier character.
-   * @description Reports whether character continues an identifier.
-   * @param inputChar - Single character to test
-   * @returns True when character is identifier part
+   * Test for identifier body character.
+   * @description Allows identifier start or a digit.
+   * @param inputChar - Character to test
+   * @returns True when valid identifier character
    */
   private static isIdentifierChar(inputChar: string): boolean {
     return Tokenizer.isIdentStart(inputChar) || Tokenizer.isDigitChar(inputChar)
   }
 
   /**
-   * Check for whitespace character.
-   * @description Reports whether character is whitespace.
-   * @param inputChar - Single character to test
+   * Test for a whitespace character.
+   * @description Matches space, newline, tab, return.
+   * @param inputChar - Character to test
    * @returns True when character is whitespace
    */
   private static isWhitespace(inputChar: string): boolean {
@@ -159,12 +158,11 @@ export default class Tokenizer {
   }
 
   /**
-   * Read an escape sequence.
-   * @description Decodes escape starting at backslash position.
-   * @param source - Source text containing the escape
-   * @param backslashIndex - Index of the leading backslash
-   * @returns Decoded value and next scan index
-   * @throws SyntaxError on invalid or unterminated escape
+   * Read a backslash escape sequence.
+   * @description Decodes simple, hex, and unicode escapes.
+   * @param source - Source string
+   * @param backslashIndex - Index of the backslash
+   * @returns Decoded value with next index
    */
   private static readEscape(source: string, backslashIndex: number): Types.ScanResult {
     const code = source[backslashIndex + 1]
@@ -188,13 +186,12 @@ export default class Tokenizer {
   }
 
   /**
-   * Read a hexadecimal escape.
-   * @description Decodes fixed-length hex escape into a character.
-   * @param source - Source text containing the escape
-   * @param start - Index of the first hex digit
-   * @param digitCount - Number of hex digits to read
-   * @returns Decoded character and next scan index
-   * @throws SyntaxError on invalid hexadecimal escape
+   * Read fixed-length hex escape.
+   * @description Parses exact digit count as code point.
+   * @param source - Source string
+   * @param start - Index of first hex digit
+   * @param digitCount - Number of hex digits
+   * @returns Decoded character with next index
    */
   private static readHexEscape(
     source: string,
@@ -209,12 +206,11 @@ export default class Tokenizer {
   }
 
   /**
-   * Read a string literal.
-   * @description Decodes quoted literal including escape sequences.
-   * @param source - Source text containing the literal
-   * @param openIndex - Index of the opening quote
-   * @returns Decoded string and next scan index
-   * @throws SyntaxError on unterminated string literal
+   * Read a quoted string literal.
+   * @description Decodes escapes until closing quote.
+   * @param source - Source string
+   * @param openIndex - Index of opening quote
+   * @returns Decoded string with next index
    */
   private static readString(source: string, openIndex: number): Types.ScanResult {
     const quoteChar = source[openIndex]
@@ -238,12 +234,11 @@ export default class Tokenizer {
   }
 
   /**
-   * Read a unicode code point.
-   * @description Decodes braced unicode escape into a character.
-   * @param source - Source text containing the escape
-   * @param start - Index after the opening brace
-   * @returns Decoded character and next scan index
-   * @throws SyntaxError on invalid or out-of-range escape
+   * Read a braced unicode code point.
+   * @description Parses hex until the closing brace.
+   * @param source - Source string
+   * @param start - Index after opening brace
+   * @returns Decoded character with next index
    */
   private static readUnicodeCodePoint(source: string, start: number): Types.ScanResult {
     const closeIndex = source.indexOf('}', start)
@@ -262,11 +257,11 @@ export default class Tokenizer {
   }
 
   /**
-   * Skip consecutive decimal digits.
-   * @description Advances index past digit characters.
-   * @param source - Source text to scan
+   * Skip consecutive digit characters.
+   * @description Returns index past the digit run.
+   * @param source - Source string
    * @param start - Index to begin scanning
-   * @returns Index after the last digit
+   * @returns Index after last digit
    */
   private static skipDigits(source: string, start: number): number {
     let index = start

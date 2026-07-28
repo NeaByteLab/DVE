@@ -2,30 +2,34 @@ import type * as Types from '@app/types.ts'
 import Constant from '@app/constant.ts'
 
 /**
- * DVE expression parser.
- * @description Builds expression tree from token list.
+ * Shunting-yard expression parser.
+ * @description Builds an AST from expression tokens.
  */
 export default class Expression {
-  /** Current token scan index */
+  /** Current token read position */
   private tokenIndex = 0
-  /** Operators consumed so far */
+  /** Operators seen for depth guarding */
   private operatorCount = 0
 
   /**
    * Create an expression parser.
    * @description Stores tokens for later parsing.
-   * @param tokens - Expression tokens to parse
+   * @param tokens - Lexed expression tokens
    */
   constructor(private readonly tokens: Types.ExprToken[]) {}
 
-  /** Assert all tokens consumed */
+  /** Assert all tokens were consumed */
   assertEnd(): void {
     if (this.tokenIndex < this.tokens.length) {
       throw new SyntaxError('Unexpected token in DVE expression')
     }
   }
 
-  /** Parse an expression tree */
+  /**
+   * Parse tokens into an expression node.
+   * @description Runs shunting-yard over the token stream.
+   * @returns Root expression node
+   */
   parse(): Types.ExprNode {
     const operands: Types.ExprNode[] = []
     const operators: Types.ParseOp[] = []
@@ -54,9 +58,9 @@ export default class Expression {
 
   /**
    * Apply an operator to operands.
-   * @description Pops operands and pushes combined node.
+   * @description Pops operands and pushes a node.
    * @param operands - Operand node stack
-   * @param op - Operator descriptor to apply
+   * @param op - Operator to apply
    */
   private apply(operands: Types.ExprNode[], op: Types.ParseOp): void {
     if (op.opKind === 'unary') {
@@ -81,7 +85,11 @@ export default class Expression {
     })
   }
 
-  /** Consume the current token */
+  /**
+   * Consume the current token.
+   * @description Advances the read position by one.
+   * @returns Consumed token or undefined
+   */
   private consume(): Types.ExprToken | undefined {
     const currentToken = this.tokens[this.tokenIndex]
     this.tokenIndex++
@@ -89,11 +97,11 @@ export default class Expression {
   }
 
   /**
-   * Drain operators above precedence.
-   * @description Applies stacked operators meeting precedence threshold.
+   * Drain operators above a precedence.
+   * @description Applies stacked operators until threshold.
    * @param operands - Operand node stack
-   * @param operators - Operator descriptor stack
-   * @param minPrecedence - Lowest precedence to apply
+   * @param operators - Operator stack
+   * @param minPrecedence - Lowest precedence to drain
    */
   private drainTo(
     operands: Types.ExprNode[],
@@ -110,7 +118,7 @@ export default class Expression {
     }
   }
 
-  /** Expect and consume a colon */
+  /** Consume an expected colon token */
   private expectColon(): void {
     const token = this.peek()
     if (token?.kind === 'op' && token.tokenValue === ':') {
@@ -122,9 +130,8 @@ export default class Expression {
 
   /**
    * Guard against excessive nesting.
-   * @description Throws when nesting depth exceeds limit.
-   * @param operators - Operator descriptor stack
-   * @throws SyntaxError when nesting depth exceeded
+   * @description Throws when depth limit is exceeded.
+   * @param operators - Operator stack
    */
   private guardDepth(operators: Types.ParseOp[]): void {
     this.operatorCount++
@@ -138,7 +145,11 @@ export default class Expression {
     }
   }
 
-  /** Match a member access dot */
+  /**
+   * Match a member access dot.
+   * @description Consumes a dot or optional-chain dot.
+   * @returns True when a dot was matched
+   */
   private matchMemberDot(): boolean {
     const token = this.peek()
     if (token?.kind === 'op' && (token.tokenValue === '.' || token.tokenValue === '?.')) {
@@ -149,11 +160,10 @@ export default class Expression {
   }
 
   /**
-   * Parse member access chain.
-   * @description Wraps base in member access nodes.
+   * Parse trailing member accesses.
+   * @description Builds member nodes over a base node.
    * @param base - Base expression node
-   * @returns Expression node with member access
-   * @throws SyntaxError on missing member identifier
+   * @returns Node with member chain applied
    */
   private parseMember(base: Types.ExprNode): Types.ExprNode {
     let exprNode = base
@@ -167,29 +177,32 @@ export default class Expression {
     return exprNode
   }
 
-  /** Peek the current token */
+  /**
+   * Peek the current token.
+   * @description Returns token without advancing.
+   * @returns Current token or undefined
+   */
   private peek(): Types.ExprToken | undefined {
     return this.tokens[this.tokenIndex]
   }
 
   /**
-   * Find operator precedence level.
-   * @description Returns precedence tier for binary operator.
-   * @param op - Operator symbol to look up
-   * @returns Precedence level or negative one
+   * Look up operator precedence.
+   * @description Returns negative one for unknown.
+   * @param op - Operator symbol
+   * @returns Precedence level for operator
    */
   private precedenceOf(op: string): number {
     return Constant.precedenceByOp.get(op) ?? -1
   }
 
   /**
-   * Read token in operand position.
-   * @description Handles unary, paren, and primary operands.
-   * @param token - Current token to read
+   * Read a token in operand position.
+   * @description Handles unary, paren, and primaries.
+   * @param token - Current token
    * @param operands - Operand node stack
-   * @param operators - Operator descriptor stack
+   * @param operators - Operator stack
    * @returns True when still expecting operand
-   * @throws SyntaxError on invalid primary token
    */
   private readOperandPosition(
     token: Types.ExprToken,
@@ -228,12 +241,12 @@ export default class Expression {
   }
 
   /**
-   * Read token in operator position.
-   * @description Handles paren, ternary, and binary operators.
-   * @param token - Current token to read
+   * Read a token in operator position.
+   * @description Handles close, ternary, and binary.
+   * @param token - Current token
    * @param operands - Operand node stack
-   * @param operators - Operator descriptor stack
-   * @returns Next parser position state
+   * @param operators - Operator stack
+   * @returns Next parser position signal
    */
   private readOperatorPosition(
     token: Types.ExprToken,

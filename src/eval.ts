@@ -5,28 +5,26 @@ import Helper from '@app/helper.ts'
 import Tokenizer from '@app/tokenizer.ts'
 
 /**
- * DVE expression evaluator.
- * @description Evaluates parsed expressions against scope data.
+ * Expression preparation and evaluation.
+ * @description Compiles and runs template expressions.
  */
 export default class Eval {
   /**
-   * Evaluate an expression against scope.
-   * @description Parses then evaluates the expression text.
-   * @param expression - Expression source to evaluate
-   * @param scope - Data scope for lookups
-   * @returns Evaluated expression result value
-   * @throws SyntaxError on invalid expression syntax
+   * Prepare and evaluate an expression.
+   * @description Compiles then runs against the scope.
+   * @param expression - Expression source text
+   * @param scope - Variable scope data
+   * @returns Evaluated expression result
    */
   static evaluate(expression: string, scope: Types.DataRecord): unknown {
     return Eval.run(Eval.prepare(expression), scope)
   }
 
   /**
-   * Prepare an expression for rendering.
-   * @description Resolves path or parses node once.
-   * @param expression - Expression source to prepare
-   * @returns Prepared path or parsed node form
-   * @throws SyntaxError on invalid expression syntax
+   * Precompile an expression string.
+   * @description Detects empty, path, or node forms.
+   * @param expression - Expression source text
+   * @returns Prepared expression form
    */
   static prepare(expression: string): Types.PreparedExpr {
     const trimmedExpression = expression.trim()
@@ -46,11 +44,11 @@ export default class Eval {
   }
 
   /**
-   * Run a prepared expression.
-   * @description Looks up path or evaluates node tree.
+   * Evaluate a prepared expression.
+   * @description Resolves empty, path, or node forms.
    * @param prepared - Prepared expression form
-   * @param scope - Data scope for lookups
-   * @returns Evaluated expression result value
+   * @param scope - Variable scope data
+   * @returns Evaluated expression result
    */
   static run(prepared: Types.PreparedExpr, scope: Types.DataRecord): unknown {
     if (prepared.kind === 'empty') {
@@ -68,21 +66,20 @@ export default class Eval {
   }
 
   /**
-   * Validate an expression syntactically.
-   * @description Parses expression without evaluating any value.
-   * @param expression - Expression source to validate
-   * @throws SyntaxError on invalid expression syntax
+   * Validate an expression string.
+   * @description Throws when the expression is invalid.
+   * @param expression - Expression source text
    */
   static validateExpression(expression: string): void {
     Eval.prepare(expression)
   }
 
   /**
-   * Apply a binary operator.
-   * @description Evaluates operands with short-circuit logic.
+   * Evaluate a binary expression node.
+   * @description Handles logical short-circuit operators.
    * @param node - Binary expression node
-   * @param scope - Data scope for lookups
-   * @returns Result of the binary operation
+   * @param scope - Variable scope data
+   * @returns Evaluated binary result
    */
   private static evalBinary(node: Types.ExprBinaryNode, scope: Types.DataRecord): unknown {
     const leftValue = Eval.evalNode(node.leftNode, scope)
@@ -105,9 +102,9 @@ export default class Eval {
 
   /**
    * Resolve an identifier value.
-   * @description Returns literal or scope property value.
+   * @description Prefers literals then scope lookup.
    * @param identName - Identifier name to resolve
-   * @param scope - Data scope for lookups
+   * @param scope - Variable scope data
    * @returns Resolved identifier value
    */
   private static evalIdent(identName: string, scope: Types.DataRecord): unknown {
@@ -118,11 +115,11 @@ export default class Eval {
   }
 
   /**
-   * Evaluate an expression node tree.
-   * @description Walks the node tree by direct recursion.
+   * Evaluate an expression node.
+   * @description Dispatches on node type variant.
    * @param node - Expression node to evaluate
-   * @param scope - Data scope for lookups
-   * @returns Evaluated value of the node
+   * @param scope - Variable scope data
+   * @returns Evaluated node result
    */
   private static evalNode(node: Types.ExprNode, scope: Types.DataRecord): unknown {
     if (node.type === 'ident') {
@@ -146,11 +143,11 @@ export default class Eval {
   }
 
   /**
-   * Apply a unary operator.
-   * @description Computes negation, numeric, or boolean result.
+   * Evaluate a unary expression.
+   * @description Applies logical or numeric negation.
    * @param op - Unary operator symbol
-   * @param argValue - Evaluated operand value
-   * @returns Result of the unary operation
+   * @param argValue - Operand value
+   * @returns Evaluated unary result
    */
   private static evalUnary(op: Types.UnaryOp, argValue: unknown): unknown {
     switch (op) {

@@ -5,21 +5,21 @@ import Parser from '@app/parser.ts'
 import View from '@app/view.ts'
 
 /**
- * DVE template engine.
- * @description Compiles, validates, and renders DVE templates.
+ * Public template engine facade.
+ * @description Compiles, validates, and renders templates.
  */
 export default class DVE {
-  /** Resolved render limit settings */
+  /** Resolved render limit configuration */
   private readonly limits: Types.RenderLimits
-  /** Lifecycle event emit callback */
+  /** Optional lifecycle event callback */
   private readonly onEmit: Types.EventEmit | undefined
-  /** Output chunk callback */
+  /** Optional streaming chunk callback */
   private readonly onChunk: Types.ChunkCallback | undefined
 
   /**
-   * Create a template engine.
-   * @description Resolves options into render limits.
-   * @param options - Engine configuration options
+   * Create a template engine instance.
+   * @description Applies options with default limits.
+   * @param options - Engine construction options
    */
   constructor(options: Types.EngineOptions = {}) {
     this.limits = {
@@ -34,11 +34,11 @@ export default class DVE {
   }
 
   /**
-   * Compile template into AST.
-   * @description Parses template and emits compiled event.
-   * @param text - Template source to compile
+   * Compile template text to an AST.
+   * @description Parses text and emits a compiled event.
+   * @param text - Template source text
    * @param name - Template name for events
-   * @returns Compiled abstract syntax tree result
+   * @returns Compiled template result
    */
   compile(text: string, name = '<template>'): Types.CompileResult {
     const compileStart = this.onEmit ? performance.now() : 0
@@ -54,10 +54,10 @@ export default class DVE {
   }
 
   /**
-   * Render compiled template to string.
-   * @description Renders compiled AST against the data.
+   * Render a compiled template.
+   * @description Produces the output as a string.
    * @param compiled - Compiled template result
-   * @param data - Data scope for rendering
+   * @param data - Variable scope data
    * @param name - Template name for events
    * @returns Rendered output string
    */
@@ -66,10 +66,10 @@ export default class DVE {
   }
 
   /**
-   * Render compiled template to stream.
-   * @description Streams compiled AST output as bytes.
+   * Render a compiled template to a stream.
+   * @description Streams output as encoded chunks.
    * @param compiled - Compiled template result
-   * @param data - Data scope for rendering
+   * @param data - Variable scope data
    * @param name - Template name for events
    * @returns Readable stream of output bytes
    */
@@ -82,10 +82,10 @@ export default class DVE {
   }
 
   /**
-   * Compile and render to string.
-   * @description Compiles template then renders the output.
-   * @param text - Template source to render
-   * @param data - Data scope for rendering
+   * Compile and render template text.
+   * @description Produces the output as a string.
+   * @param text - Template source text
+   * @param data - Variable scope data
    * @param name - Template name for events
    * @returns Rendered output string
    */
@@ -94,10 +94,10 @@ export default class DVE {
   }
 
   /**
-   * Compile and render to stream.
-   * @description Compiles template then streams output bytes.
-   * @param text - Template source to render
-   * @param data - Data scope for rendering
+   * Compile and stream template text.
+   * @description Streams output as encoded chunks.
+   * @param text - Template source text
+   * @param data - Variable scope data
    * @param name - Template name for events
    * @returns Readable stream of output bytes
    */
@@ -111,10 +111,10 @@ export default class DVE {
 
   /**
    * Validate a compiled template.
-   * @description Throws when validation problems are found.
+   * @description Throws when validation problems exist.
    * @param compiled - Compiled template result
    * @param name - Template name for events
-   * @throws Error when template fails validation
+   * @throws SyntaxError when validation fails
    */
   validate(compiled: Types.CompileResult, name = '<template>'): void {
     const validateStart = this.onEmit ? performance.now() : 0
@@ -134,11 +134,12 @@ export default class DVE {
   }
 
   /**
-   * Emit error and throw.
-   * @description Wraps error, emits event, then throws.
+   * Emit an error event and throw.
+   * @description Wraps and reports the render failure.
    * @param name - Template name for events
-   * @param renderError - Error value to wrap
-   * @throws Error wrapped from the render error
+   * @param renderError - Underlying render error
+   * @returns Never returns normally
+   * @throws Error the wrapped render error
    */
   private fail(name: string, renderError: unknown): never {
     const error = Helper.toError(renderError)
@@ -147,11 +148,11 @@ export default class DVE {
   }
 
   /**
-   * Run render into a stream.
-   * @description Renders chunks eagerly into byte stream.
+   * Render a template to a byte stream.
+   * @description Enqueues chunks and reports events.
    * @param compiled - Compiled template result
    * @param name - Template name for events
-   * @param data - Data scope for rendering
+   * @param data - Variable scope data
    * @returns Readable stream of output bytes
    */
   private runToStream(
@@ -186,13 +187,12 @@ export default class DVE {
   }
 
   /**
-   * Run render into a string.
-   * @description Concatenates render chunks into output.
+   * Render a template to a string.
+   * @description Joins chunks and reports events.
    * @param compiled - Compiled template result
    * @param name - Template name for events
-   * @param data - Data scope for rendering
+   * @param data - Variable scope data
    * @returns Rendered output string
-   * @throws Error when rendering fails
    */
   private runToString(compiled: Types.CompileResult, name: string, data: Types.DataRecord): string {
     const renderStart = this.onEmit ? performance.now() : 0

@@ -5,17 +5,17 @@ import Helper from '@app/helper.ts'
 import Parser from '@app/parser.ts'
 
 /**
- * DVE template renderer.
- * @description Renders and validates AST against data.
+ * Template renderer and validator.
+ * @description Walks the AST to render or validate.
  */
 export default class View {
   /**
-   * Render AST into a sink.
-   * @description Writes rendered chunks for the nodes.
-   * @param ast - Abstract syntax tree nodes
-   * @param data - Root data scope
-   * @param limits - Render limit settings
-   * @param sink - Receiver for rendered chunks
+   * Render an AST to a sink.
+   * @description Initializes budget then writes nodes.
+   * @param ast - Parsed template nodes
+   * @param data - Variable scope data
+   * @param limits - Resolved render limits
+   * @param sink - Output chunk receiver
    */
   static render(
     ast: readonly Types.AstNode[],
@@ -38,10 +38,10 @@ export default class View {
   }
 
   /**
-   * Validate AST nodes statically.
-   * @description Collects expression and include problems.
-   * @param ast - Abstract syntax tree nodes
-   * @param limits - Render limit settings
+   * Validate an AST for problems.
+   * @description Collects expression and slot errors.
+   * @param ast - Parsed template nodes
+   * @param limits - Resolved render limits
    * @returns List of validation problem messages
    */
   static validate(ast: readonly Types.AstNode[], limits: Types.RenderLimits): string[] {
@@ -52,9 +52,9 @@ export default class View {
 
   /**
    * Validate a single expression.
-   * @description Records parse error message on failure.
-   * @param expression - Expression source to validate
-   * @param problems - Problem message collector
+   * @description Records the message on failure.
+   * @param expression - Expression source text
+   * @param problems - Accumulated problem messages
    */
   private static checkExpression(expression: string, problems: string[]): void {
     try {
@@ -66,11 +66,11 @@ export default class View {
 
   /**
    * Validate an extend node.
-   * @description Checks blocks match layout slot names.
-   * @param node - Extend node to check
-   * @param depth - Current include depth
-   * @param problems - Problem message collector
-   * @param limits - Render limit settings
+   * @description Checks blocks against layout slots.
+   * @param node - Extend node to validate
+   * @param depth - Current resolution depth
+   * @param problems - Accumulated problem messages
+   * @param limits - Resolved render limits
    */
   private static checkExtend(
     node: Types.AstExtendNode,
@@ -92,12 +92,12 @@ export default class View {
   }
 
   /**
-   * Validate a list of nodes.
-   * @description Recursively checks each node for problems.
+   * Recursively validate node list.
+   * @description Dispatches checks by node type.
    * @param nodes - Nodes to validate
-   * @param depth - Current include depth
-   * @param problems - Problem message collector
-   * @param limits - Render limit settings
+   * @param depth - Current resolution depth
+   * @param problems - Accumulated problem messages
+   * @param limits - Resolved render limits
    */
   private static checkNodes(
     nodes: readonly Types.AstNode[],
@@ -147,13 +147,13 @@ export default class View {
   }
 
   /**
-   * Collect slot names from AST.
-   * @description Gathers slot names across nested layouts.
-   * @param ast - Abstract syntax tree nodes
-   * @param depth - Current include depth
-   * @param seenPaths - Visited layout path set
-   * @param limits - Render limit settings
-   * @returns Set of discovered slot names
+   * Collect available slot names.
+   * @description Recurses through nested layout extends.
+   * @param ast - Layout template nodes
+   * @param depth - Current resolution depth
+   * @param seenPaths - Visited layout paths
+   * @param limits - Resolved render limits
+   * @returns Set of available slot names
    */
   private static collectSlotNames(
     ast: readonly Types.AstNode[],
@@ -209,11 +209,11 @@ export default class View {
   }
 
   /**
-   * Remove a filled slot entry.
-   * @description Returns slot map without named slot.
-   * @param slots - Current slot map or null
-   * @param name - Slot name to remove
-   * @returns Reduced slot map or null
+   * Remove a consumed slot entry.
+   * @description Returns null when map becomes empty.
+   * @param slots - Current slot fill map
+   * @param name - Slot name to consume
+   * @returns Remaining slot map or null
    */
   private static consumeSlot(slots: Types.SlotMap | null, name: string): Types.SlotMap | null {
     if (!slots || !slots.has(name)) {
@@ -228,13 +228,13 @@ export default class View {
   }
 
   /**
-   * Measure and budget a chunk.
-   * @description Tracks output length against the limit.
-   * @param budget - Render budget counters
-   * @param chunk - Output chunk to measure
-   * @param maxOutputSize - Maximum output length allowed
-   * @returns The unchanged output chunk
-   * @throws RangeError when output exceeds maximum size
+   * Account for emitted output size.
+   * @description Throws when output exceeds the limit.
+   * @param budget - Shared render budget
+   * @param chunk - Chunk about to be emitted
+   * @param maxOutputSize - Maximum output characters
+   * @returns The unchanged chunk
+   * @throws RangeError when output limit is exceeded
    */
   private static measure(
     budget: Types.RenderBudget,
@@ -249,15 +249,15 @@ export default class View {
   }
 
   /**
-   * Resolve a template path to AST.
-   * @description Parses resolved include or extend source.
-   * @param templatePath - Template path to resolve
-   * @param depth - Current include depth
-   * @param label - Resolver label for errors
-   * @param limits - Render limit settings
-   * @returns Parsed abstract syntax tree nodes
-   * @throws RangeError when include depth exceeded
-   * @throws ReferenceError when no resolver configured
+   * Resolve a referenced template.
+   * @description Parses resolver output into nodes.
+   * @param templatePath - Path to resolve
+   * @param depth - Current resolution depth
+   * @param label - Directive label for errors
+   * @param limits - Resolved render limits
+   * @returns Parsed nodes for the template
+   * @throws RangeError when depth limit is exceeded
+   * @throws ReferenceError when no resolver is set
    */
   private static resolveAst(
     templatePath: string,
@@ -277,13 +277,13 @@ export default class View {
   }
 
   /**
-   * Resolve a template path safely.
-   * @description Records resolve errors and returns empty.
-   * @param templatePath - Template path to resolve
-   * @param depth - Current include depth
-   * @param problems - Problem message collector
-   * @param limits - Render limit settings
-   * @returns Parsed nodes or empty array
+   * Resolve a template capturing errors.
+   * @description Records failures and returns empty.
+   * @param templatePath - Path to resolve
+   * @param depth - Current resolution depth
+   * @param problems - Accumulated problem messages
+   * @param limits - Resolved render limits
+   * @returns Parsed nodes or empty on failure
    */
   private static safeResolve(
     templatePath: string,
@@ -301,12 +301,12 @@ export default class View {
 
   /**
    * Render an each loop node.
-   * @description Iterates array writing child node output.
+   * @description Iterates array items or else branch.
    * @param node - Each node to render
    * @param context - Current render context
-   * @param limits - Render limit settings
-   * @param sink - Receiver for rendered chunks
-   * @throws RangeError when iteration limits exceeded
+   * @param limits - Resolved render limits
+   * @param sink - Output chunk receiver
+   * @throws RangeError when iteration limits exceed
    */
   private static writeEach(
     node: Types.AstEachNode,
@@ -352,12 +352,12 @@ export default class View {
 
   /**
    * Render an extend layout node.
-   * @description Fills layout slots from block children.
+   * @description Fills layout slots with block content.
    * @param node - Extend node to render
    * @param context - Current render context
-   * @param limits - Render limit settings
-   * @param sink - Receiver for rendered chunks
-   * @throws ReferenceError when block has no slot
+   * @param limits - Resolved render limits
+   * @param sink - Output chunk receiver
+   * @throws ReferenceError when block lacks a slot
    */
   private static writeExtend(
     node: Types.AstExtendNode,
@@ -397,12 +397,12 @@ export default class View {
   }
 
   /**
-   * Render an included template.
-   * @description Resolves and renders the included AST.
-   * @param templatePath - Include path to resolve
+   * Render an include node.
+   * @description Resolves and renders included nodes.
+   * @param templatePath - Included template path
    * @param context - Current render context
-   * @param limits - Render limit settings
-   * @param sink - Receiver for rendered chunks
+   * @param limits - Resolved render limits
+   * @param sink - Output chunk receiver
    */
   private static writeInclude(
     templatePath: string,
@@ -425,12 +425,12 @@ export default class View {
   }
 
   /**
-   * Render a single AST node.
-   * @description Dispatches node by its type.
+   * Render a single node.
+   * @description Dispatches output by node type.
    * @param node - Node to render
    * @param context - Current render context
-   * @param limits - Render limit settings
-   * @param sink - Receiver for rendered chunks
+   * @param limits - Resolved render limits
+   * @param sink - Output chunk receiver
    */
   private static writeNode(
     node: Types.AstNode,
@@ -502,11 +502,11 @@ export default class View {
 
   /**
    * Render a list of nodes.
-   * @description Writes output for each child node.
+   * @description Writes each node in sequence.
    * @param ast - Nodes to render
    * @param context - Current render context
-   * @param limits - Render limit settings
-   * @param sink - Receiver for rendered chunks
+   * @param limits - Resolved render limits
+   * @param sink - Output chunk receiver
    */
   private static writeNodes(
     ast: readonly Types.AstNode[],

@@ -1,13 +1,13 @@
 import type * as Types from '@app/types.ts'
 
 /**
- * Shared engine constants.
- * @description Holds regex, operator and limit tables.
+ * Shared engine constants and lookup tables.
+ * @description Static regexes, operator maps, and limits.
  */
 export default class Constant {
-  /** UTF-8 text encoder */
+  /** Shared UTF-8 text encoder */
   static readonly encoder: TextEncoder = new TextEncoder()
-  /** HTML entity escape map */
+  /** HTML character to entity map */
   static readonly htmlEscapeMap: Readonly<Types.StringRecord> = {
     '&': '&amp;',
     '<': '&lt;',
@@ -15,14 +15,14 @@ export default class Constant {
     '"': '&quot;',
     "'": '&#39;'
   }
-  /** HTML escape character regex */
+  /** Matches HTML characters needing escape */
   static readonly htmlEscapeRegex = /[&<>"']/g
-  /** Simple property path regex */
+  /** Matches a simple dotted path expression */
   static readonly simplePathRegex = /^[@a-zA-Z_$][a-zA-Z0-9_$]*(\.[a-zA-Z_$][a-zA-Z0-9_$]*)*$/
-  /** Template tag match regex */
+  /** Matches template tags and comments */
   static readonly templateTagRegex =
     /\{\{!--(?:[^{]|\{(?!\{))*?--\}\}|\{\{\{(?:[^{]|\{(?!\{))*?\}\}\}|\{\{(?:[^{]|\{(?!\{))*?\}\}/g
-  /** Tokenizer operator list */
+  /** All operator symbols longest first */
   static readonly operators: readonly Types.TokenOp[] = [
     '===',
     '!==',
@@ -48,7 +48,7 @@ export default class Constant {
     '>',
     '<'
   ]
-  /** String escape sequence map */
+  /** Escape code to character map */
   static readonly escapeSequences: Types.StringRecord = {
     n: '\n',
     t: '\t',
@@ -62,7 +62,7 @@ export default class Constant {
     "'": "'",
     '/': '/'
   }
-  /** Binary operator precedence tiers */
+  /** Binary operators grouped by precedence */
   static readonly binaryPrecedence: readonly (readonly Types.BinaryOp[])[] = [
     ['??'],
     ['||'],
@@ -72,7 +72,7 @@ export default class Constant {
     ['+', '-'],
     ['*', '/', '%']
   ]
-  /** Supported unary operators */
+  /** Supported prefix unary operators */
   static readonly unaryOps: readonly Types.UnaryOp[] = ['!', '+', '-']
   /** Operators grouped by first character */
   static readonly operatorsByFirstChar: ReadonlyMap<string, readonly Types.TokenOp[]> = (() => {
@@ -117,25 +117,25 @@ export default class Constant {
     '/': (l, r) => (l as number) / (r as number),
     '%': (l, r) => (l as number) % (r as number)
   }
-  /** Identifier literal value map */
+  /** Identifier names resolving to literals */
   static readonly identLiterals: Types.IdentLiteralMap = {
     true: true,
     false: false,
     null: null,
     undefined: undefined
   }
-  /** Default max iterations per loop */
+  /** Default maximum entries per each loop */
   static readonly defaultMaxIterations = 100_000
-  /** Default max total render iterations */
+  /** Default maximum total loop iterations */
   static readonly defaultMaxRenderIterations = 1_000_000
-  /** Default max output byte size */
+  /** Default maximum output characters */
   static readonly defaultMaxOutputSize = 5_000_000
-  /** Default max template byte size */
+  /** Default maximum template characters */
   static readonly defaultMaxTemplateSize = 1_000_000
-  /** Max template include depth */
+  /** Maximum include or extend nesting depth */
   static readonly maxIncludeDepth = 64
-  /** Max expression nesting depth */
+  /** Maximum expression nesting depth */
   static readonly maxExpressionDepth = 64
-  /** Max block nesting depth */
+  /** Maximum block nesting depth */
   static readonly maxBlockDepth = 64
 }

@@ -1,142 +1,142 @@
 /**
- * Single branch of an if node.
- * @description Holds condition expression and child nodes.
+ * Single conditional branch of an if node.
+ * @description Holds raw test, prepared form, and children.
  */
 export interface AstIfBranch {
-  /** Condition expression source */
+  /** Raw condition expression text */
   readonly testExpr: string
-  /** Prepared condition expression */
+  /** Precompiled condition expression */
   readonly preparedExpr: PreparedExpr
-  /** Nodes rendered when condition holds */
+  /** Nodes rendered when branch matches */
   childNodes: AstNode[]
 }
 
 /**
  * Result of compiling a template.
- * @description Holds parsed abstract syntax tree nodes.
+ * @description Wraps the parsed abstract syntax tree.
  */
 export interface CompileResult {
-  /** Parsed abstract syntax tree nodes */
+  /** Parsed top-level template nodes */
   readonly astNodes: readonly AstNode[]
 }
 
 /**
- * Render stack frame entry.
- * @description Tracks active frame node and kind.
+ * Parser stack frame for open blocks.
+ * @description Tracks kind, node, and else state.
  */
 export interface DveStackFrame {
-  /** Whether else branch is active */
+  /** True when else branch is active */
   elseActive: boolean
-  /** Kind of frame node */
+  /** Directive kind of this frame */
   readonly frameKind: AstFrameKind
-  /** Frame node being rendered */
+  /** Open node owning this frame */
   readonly frameNode: AstFrameNode
 }
 
 /**
- * Engine configuration options.
- * @description Callbacks and render limit settings.
+ * Engine construction options.
+ * @description Configures resolvers, callbacks, and limits.
  */
 export interface EngineOptions {
-  /** Include path resolver function */
+  /** Resolver for include and extend paths */
   readonly resolveInclude?: ResolveInclude
-  /** Lifecycle event emit callback */
+  /** Lifecycle event callback */
   readonly onEmit?: EventEmit
-  /** Output chunk callback */
+  /** Streaming chunk callback */
   readonly onChunk?: ChunkCallback
-  /** Maximum loop iterations allowed */
+  /** Maximum entries per each loop */
   readonly maxIterations?: number
-  /** Maximum render iterations allowed */
+  /** Maximum total loop iterations */
   readonly maxRenderIterations?: number
-  /** Maximum output size in bytes */
+  /** Maximum output size in characters */
   readonly maxOutputSize?: number
-  /** Maximum template size in bytes */
+  /** Maximum template size in characters */
   readonly maxTemplateSize?: number
 }
 
 /**
- * Parsed operator descriptor.
- * @description Holds operator kind, value, and level.
+ * Operator entry on the parse stack.
+ * @description Records kind, symbol, and precedence.
  */
 export interface ParseOp {
-  /** Operator category kind */
+  /** Operator category classification */
   readonly opKind: 'unary' | 'binary' | 'paren' | 'ternary'
-  /** Operator symbol value */
+  /** Operator symbol text */
   readonly opValue: string
-  /** Operator precedence level */
+  /** Precedence level for binding */
   readonly opLevel: number
 }
 
 /**
- * Render budget counters.
- * @description Tracks iteration count and output length.
+ * Mutable render accounting counters.
+ * @description Tracks iterations and output length.
  */
 export interface RenderBudget {
-  /** Iterations consumed so far */
+  /** Total loop iterations consumed */
   iterationCount: number
-  /** Output length produced so far */
+  /** Total output characters produced */
   outputLength: number
 }
 
 /**
- * Render context for a scope.
- * @description Holds scope data, depth, budget, slots.
+ * Per-render immutable context state.
+ * @description Carries scope, depth, budget, and slots.
  */
 export interface RenderContext {
-  /** Data available in current scope */
+  /** Current variable scope data */
   readonly scopeData: DataRecord
-  /** Current nesting render depth */
+  /** Current include or extend depth */
   readonly renderDepth: number
-  /** Shared render budget counters */
+  /** Shared render accounting counters */
   readonly renderBudget: RenderBudget
-  /** Slot content map or null */
+  /** Active slot fill map */
   readonly slotMap: SlotMap | null
 }
 
 /**
- * Resolved render limit settings.
- * @description Effective limits and include resolver.
+ * Resolved render limit configuration.
+ * @description Concrete limits with resolver reference.
  */
 export interface RenderLimits {
-  /** Maximum loop iterations allowed */
+  /** Maximum entries per each loop */
   readonly maxIterations: number
-  /** Maximum render iterations allowed */
+  /** Maximum total loop iterations */
   readonly maxRenderIterations: number
-  /** Maximum output size in bytes */
+  /** Maximum output size in characters */
   readonly maxOutputSize: number
-  /** Maximum template size in bytes */
+  /** Maximum template size in characters */
   readonly maxTemplateSize: number
-  /** Include resolver or undefined */
+  /** Resolver for include and extend paths */
   readonly resolveInclude: ResolveInclude | undefined
 }
 
-/** Arithmetic sign operator. */
+/** Additive arithmetic sign symbol */
 export type ArithmeticSign = '+' | '-'
 
-/** Block variant of an AST node. */
+/** Block variant of AstNode union */
 export type AstBlockNode = Extract<AstNode, { type: 'block' }>
 
-/** Each variant of an AST node. */
+/** Each variant of AstNode union */
 export type AstEachNode = Extract<AstNode, { type: 'each' }>
 
-/** Extend variant of an AST node. */
+/** Extend variant of AstNode union */
 export type AstExtendNode = Extract<AstNode, { type: 'extend' }>
 
-/** Stack frame node kind. */
+/** Directive kinds that open a frame */
 export type AstFrameKind = 'if' | 'each' | 'block' | 'slot' | 'extend'
 
-/** AST nodes that open a frame. */
+/** Node kinds that open a stack frame */
 export type AstFrameNode = Extract<
   AstNode,
   { type: 'if' } | { type: 'each' } | { type: 'block' } | { type: 'slot' } | { type: 'extend' }
 >
 
-/** If variant of an AST node. */
+/** If variant of AstNode union */
 export type AstIfNode = Extract<AstNode, { type: 'if' }>
 
 /**
  * Template abstract syntax tree node.
- * @description Tagged union for each template construct.
+ * @description Discriminated union of all node kinds.
  */
 export type AstNode =
   | (TaggedVariant<'type', 'each', { dataPath: string; itemAlias: string }> & {
@@ -157,19 +157,19 @@ export type AstNode =
     preparedExpr: PreparedExpr
   })
 
-/** Slot variant of an AST node. */
+/** Slot variant of AstNode union */
 export type AstSlotNode = Extract<AstNode, { type: 'slot' }>
 
 /**
  * Binary operator handler function.
- * @description Computes result from two operand values.
+ * @description Combines left and right operand values.
  * @param leftValue - Left operand value
  * @param rightValue - Right operand value
  * @returns Result of the binary operation
  */
 export type BinaryHandler = (leftValue: never, rightValue: never) => unknown
 
-/** Supported binary operator symbol. */
+/** Supported binary operator symbols */
 export type BinaryOp =
   | '!='
   | '!=='
@@ -187,23 +187,23 @@ export type BinaryOp =
   | '||'
   | ArithmeticSign
 
-/** Map of binary operators to handlers. */
+/** Map of eager binary operators to handlers */
 export type BinaryOpMap = Readonly<Record<Exclude<BinaryOp, '&&' | '||' | '??'>, BinaryHandler>>
 
 /**
- * Output chunk callback function.
- * @description Receives each rendered chunk with name.
- * @param chunk - Rendered output chunk text
- * @param name - Template name being rendered
+ * Streaming output chunk callback.
+ * @description Receives each emitted chunk with name.
+ * @param chunk - Rendered output fragment
+ * @param name - Template name for the chunk
  */
 export type ChunkCallback = (chunk: string, name: string) => void
 
-/** Generic string-keyed data record. */
+/** Arbitrary keyed template data object */
 export type DataRecord = Record<string, unknown>
 
 /**
- * Engine lifecycle event.
- * @description Union of compile, validate, render, error.
+ * Engine lifecycle event payload.
+ * @description Discriminated union of emitted events.
  */
 export type DveEvent =
   | { readonly eventKind: 'view:compiled'; readonly eventName: string; readonly durationMs: number }
@@ -216,18 +216,18 @@ export type DveEvent =
   | { readonly eventKind: 'view:error'; readonly eventName: string; readonly eventError: Error }
 
 /**
- * Lifecycle event emit callback.
- * @description Receives each emitted engine event.
- * @param event - Engine lifecycle event payload
+ * Engine event emitter callback.
+ * @description Receives each lifecycle event payload.
+ * @param event - Lifecycle event to handle
  */
 export type EventEmit = (event: DveEvent) => void
 
-/** Binary variant of an expression node. */
+/** Binary variant of ExprNode union */
 export type ExprBinaryNode = Extract<ExprNode, { type: 'binary' }>
 
 /**
- * Parsed expression tree node.
- * @description Tagged union for each expression form.
+ * Parsed expression syntax tree node.
+ * @description Discriminated union of expression forms.
  */
 export type ExprNode =
   | TaggedVariant<'type', 'binary', { opSymbol: BinaryOp; leftNode: ExprNode; rightNode: ExprNode }>
@@ -243,7 +243,7 @@ export type ExprNode =
 
 /**
  * Lexed expression token.
- * @description Tagged union for each token kind.
+ * @description Discriminated union of token categories.
  */
 export type ExprToken =
   | TaggedVariant<'kind', 'ident', { tokenValue: string }>
@@ -251,53 +251,57 @@ export type ExprToken =
   | TaggedVariant<'kind', 'op', { tokenValue: TokenOp }>
   | TaggedVariant<'kind', 'string', { tokenValue: string }>
 
-/** Map of identifier literal values. */
+/** Map of identifier names to literals */
 export type IdentLiteralMap = Readonly<Record<string, unknown>>
 
 /**
- * Prepared expression for rendering.
- * @description Empty, path lookup, or parsed node.
+ * Precompiled expression form.
+ * @description Discriminated union of prepared shapes.
  */
 export type PreparedExpr =
   | TaggedVariant<'kind', 'empty'>
   | TaggedVariant<'kind', 'path', { pathSegs: readonly string[] }>
   | TaggedVariant<'kind', 'node', { exprNode: ExprNode }>
 
-/** Render output chunk receiver. */
+/**
+ * Render output sink function.
+ * @description Receives each rendered output chunk.
+ * @param chunk - Rendered output fragment
+ */
 export type RenderSink = (chunk: string) => void
 
 /**
- * Resolve template include path.
- * @description Returns raw template text for path.
- * @param templatePath - Include path to resolve
- * @returns Raw template source text
+ * Include path resolver function.
+ * @description Maps a template path to source text.
+ * @param templatePath - Path to resolve
+ * @returns Template source text for path
  */
 export type ResolveInclude = (templatePath: string) => string
 
-/** Decoded value and next index. */
+/** Scanned value paired with next index */
 export type ScanResult = readonly [string, number]
 
-/** Mutable slot name to nodes map. */
+/** Mutable map of slot names to nodes */
 export type SlotDraftMap = Map<string, readonly AstNode[]>
 
-/** Readonly slot name to nodes map. */
+/** Read-only map of slot names to nodes */
 export type SlotMap = ReadonlyMap<string, readonly AstNode[]>
 
-/** Set of slot names. */
+/** Set of encountered slot names */
 export type SlotNameSet = Set<string>
 
-/** Generic string-keyed string record. */
+/** Record of string keys to string values */
 export type StringRecord = Record<string, string>
 
-/** Structural punctuation operator. */
+/** Structural non-operator token symbols */
 export type StructuralOp = '(' | ')' | '.' | ':' | '?' | '?.'
 
 /**
- * Discriminated variant helper type.
- * @description Tags a shape with a literal key.
+ * Tagged discriminated union helper.
+ * @description Builds a variant with tag and shape.
  * @template Tag - Discriminant property name
- * @template K - Literal discriminant value
- * @template Shape - Extra readonly properties
+ * @template K - Discriminant literal value
+ * @template Shape - Additional readonly properties
  */
 export type TaggedVariant<Tag extends string, K extends string, Shape = unknown> =
   & {
@@ -305,8 +309,8 @@ export type TaggedVariant<Tag extends string, K extends string, Shape = unknown>
   }
   & Readonly<Shape>
 
-/** Any tokenizer operator symbol. */
+/** Any tokenizable operator symbol */
 export type TokenOp = BinaryOp | StructuralOp | UnaryOp
 
-/** Supported unary operator symbol. */
+/** Supported unary operator symbols */
 export type UnaryOp = '!' | ArithmeticSign
