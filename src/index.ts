@@ -120,7 +120,7 @@ export default class DVE {
     const validateStart = this.onEmit ? performance.now() : 0
     const problems = View.validate(compiled.astNodes, this.limits)
     if (problems.length > 0) {
-      const error = new Error(
+      const error = new SyntaxError(
         `Template "${name}" failed validation:\n  - ${problems.join('\n  - ')}`
       )
       this.onEmit?.({ eventKind: 'view:error', eventName: name, eventError: error })
