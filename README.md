@@ -55,11 +55,11 @@ Or via `importmap`:
 
 ```html
 <script type="importmap">
-{
-  "imports": {
-    "@neabyte/dve": "https://cdn.jsdelivr.net/npm/@neabyte/dve/dist/index.mjs"
+  {
+    "imports": {
+      "@neabyte/dve": "https://cdn.jsdelivr.net/npm/@neabyte/dve/dist/index.mjs"
+    }
   }
-}
 </script>
 <script type="module">
   import DVE from '@neabyte/dve'
